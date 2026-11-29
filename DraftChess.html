@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Draft Chess — Custom Army Tactics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* 3D Perspective Stage for Smooth Turn Rotation */
+    .board-stage {
+      perspective: 1400px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.75), 0 0 0 2px #334155;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.65s ease;
+    }
+
+    .board-grid.is-flipping {
+      box-shadow: 0 30px 60px -10px rgba(245, 158, 11, 0.35), 0 0 0 2px #f59e0b;
+    }
+
+    .square-content {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sq-light { background-color: #e2e8f0; }
+    .sq-dark  { background-color: #64748b; }
+
+    /* Highlight States */
+    .sq-deploy-zone {
+      box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.75);
+      background-image: linear-gradient(
+        135deg,
+        rgba(245, 158, 11, 0.16) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(245, 158, 11, 0.16) 50%,
+        rgba(245, 158, 11, 0.16) 75%,
+        transparent 75%,
+        transparent
+      );
+      background-size: 16px 16px;
+    }
+
+    .sq-selected {
+      background-color: rgba(250, 204, 21, 0.75) !important;
+      box-shadow: inset 0 0 0 3px #ca8a04;
+    }
+
+    .sq-last-move {
+      background-color: rgba(56, 189, 248, 0.42) !important;
+    }
+
+    .sq-check {
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.92) 18%, rgba(220, 38, 38, 0.55) 72%, transparent 100%) !important;
+    }
+
+    /* Stunned Piece Highlight (Jester Capture / Witch Hex) */
+    .sq-stunned {
+      box-shadow: inset 0 0 0 3px #a855f7, inset 0 0 18px rgba(168, 85, 247, 0.75) !important;
+      animation: stunPulse 1.6s infinite ease-in-out;
+    }
+
+    /* Combined Check + Stunned State so Neither Visual Cue Hides the Other */
+    .sq-check.sq-stunned {
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.95) 20%, rgba(168, 85, 247, 0.75) 75%, rgba(220, 38, 38, 0.6) 100%) !important;
+      box-shadow: inset 0 0 0 4px #ef4444, inset 0 0 20px rgba(168, 85, 247, 0.9) !important;
+    }
+
+    /* Stealth / Invisible Ninja Styling (Owner Sees Semi-Transparent Aura) */
+    .sq-stealth-friendly {
+      box-shadow: inset 0 0 0 2px rgba(45, 212, 191, 0.8), inset 0 0 14px rgba(45, 212, 191, 0.38);
+    }
+
+    .piece-stealth-owner {
+      opacity: 0.48;
+      filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.9)) !important;
+    }
+
+    /* Ambush Reveal Flash When Opponent Bumps Into a Hidden Ninja */
+    .sq-ambush-reveal {
+      background-color: rgba(45, 212, 191, 0.55) !important;
+      box-shadow: inset 0 0 0 3px #14b8a6, inset 0 0 20px rgba(20, 184, 166, 0.85) !important;
+    }
+
+    @keyframes stunPulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.16); }
+    }
+
+    .legal-dot {
+      width: 30%;
+      height: 30%;
+      border-radius: 9999px;
+      background-color: rgba(15, 23, 42, 0.38);
+      pointer-events: none;
+      transition: transform 0.12s ease;
+    }
+
+    .square:hover .legal-dot {
+      transform: scale(1.22);
+      background-color: rgba(15, 23, 42, 0.58);
+    }
+
+    .legal-capture-ring {
+      position: absolute;
+      inset: 8%;
+      border-radius: 9999px;
+      border: 4px solid rgba(220, 38, 38, 0.8);
+      pointer-events: none;
+    }
+
+    /* Witch Hex Target Ring (Polymorph into Stunned Pawn) */
+    .legal-hex-ring {
+      position: absolute;
+      inset: 8%;
+      border-radius: 9999px;
+      border: 4px dashed rgba(192, 38, 211, 0.9);
+      background-color: rgba(192, 38, 211, 0.16);
+      pointer-events: none;
+    }
+
+    .piece-svg {
+      width: 82%;
+      height: 82%;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+      pointer-events: none;
+    }
+
+    .square:hover .piece-svg {
+      transform: translateY(-2px) scale(1.04);
+    }
+
+    /* Turn Transition Banner Overlay */
+    #turn-banner-overlay {
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #turn-banner-overlay.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold text-xl">
+          ♞
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg tracking-tight text-white leading-none">DRAFT CHESS</h1>
+          <p class="text-xs text-slate-400 mt-0.5">Build your army • Deploy • Outsmart</p>
+        </div>
+      </div>
+
+      <!-- Phase Stepper -->
+      <div id="phase-stepper" class="flex items-center gap-1.5 text-xs font-semibold">
+        <span id="step-white" class="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950">1. White Draft</span>
+        <span class="text-slate-600">→</span>
+        <span id="step-black" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">2. Black Draft</span>
+        <span class="text-slate-600">→</span>
+        <span id="step-battle" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">3. Battle</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2">
+        <button onclick="toggleBoardFlip()" id="flip-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          ⇅ Flip View
+        </button>
+        <button onclick="startNewMatch()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-xs font-semibold text-rose-300 transition">
+          ↻ New Match
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Left / Center: Chessboard & Status Banner -->
+    <div class="lg:col-span-7 flex flex-col items-center gap-4">
+      <!-- Dynamic Match Status Bar -->
+      <div id="status-banner" class="w-full max-w-[560px] bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3 flex items-center justify-between shadow-lg">
+        <div class="flex items-center gap-3">
+          <span id="turn-indicator" class="w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20"></span>
+          <div>
+            <div id="status-title" class="font-bold text-sm sm:text-base text-white">White's Deployment Phase</div>
+            <div id="status-subtitle" class="text-xs text-slate-400">Buy pieces from the shop and place them on Ranks 1–2.</div>
+          </div>
+        </div>
+        <div id="budget-badge" class="flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 rounded-lg">
+          <span class="text-amber-400 text-sm">🪙</span>
+          <span id="coins-remaining" class="font-mono font-bold text-amber-300 text-base">35</span>
+          <span id="coins-total" class="font-mono text-xs text-amber-500/80">/ 35</span>
+        </div>
+      </div>
+
+      <!-- 8x8 Board Container with Smooth Rotation & Turn Banner -->
+      <div class="board-stage relative flex justify-center">
+        <div id="chessboard" class="board-grid"></div>
+
+        <!-- Animated Turn Handoff Overlay -->
+        <div id="turn-banner-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4">
+          <div id="turn-banner-card" class="px-6 py-4 rounded-2xl border-2 shadow-2xl backdrop-blur-md text-center">
+            <div class="flex items-center justify-center gap-2.5">
+              <span id="turn-banner-dot" class="w-3 h-3 rounded-full"></span>
+              <span id="turn-banner-main" class="font-extrabold text-lg tracking-wider uppercase">BLACK'S TURN</span>
+            </div>
+            <div id="turn-banner-alert" class="hidden mt-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full inline-block"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Helper Hint Bar -->
+      <div id="board-hint" class="w-full max-w-[560px] text-center text-xs text-slate-400 bg-slate-900/60 border border-slate-800/80 rounded-lg py-2 px-3">
+        💡 Custom Pieces: <b>Jester (5🪙)</b> stuns captors • <b>Ninja (6🪙)</b> turns invisible on kill • <b>Cannon (7🪙)</b> jumps screens • <b>Witch (9🪙)</b> hexes foes into stunned Pawns!
+      </div>
+    </div>
+
+    <!-- Right Panel: Draft Shop OR Battle Info -->
+    <div class="lg:col-span-5 w-full flex flex-col gap-4">
+
+      <!-- DRAFT MODE SIDEBAR -->
+      <div id="draft-panel" class="flex flex-col gap-4">
+
+        <!-- Player Barracks (Unplaced Pieces) -->
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-2.5">
+            <div>
+              <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200">Your Barracks (Unplaced)</h2>
+              <p class="text-xs text-slate-400">Select a piece below, then click any highlighted square.</p>
+            </div>
+            <span id="placed-counter" class="font-mono text-xs bg-slate-900 px-2.5 py-1 rounded border border-slate-700 text-slate-300">
+              0 / 16 squares
+            </span>
+          </div>
+
+          <div id="barracks-list" class="flex flex-wrap gap-2 min-h-[60px] p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Randomized Shop (16 Items) -->
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="font-bold text-sm uppercase tracking-wider text-amber-400">Armory Shop (16 Rolls)</h2>
+              <p class="text-xs text-slate-400">Both players share the exact same starting budget (<span id="shared-budget-label" class="text-amber-300 font-mono">35</span> coins).</p>
+            </div>
+            <button onclick="rerollShop()" id="reroll-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-amber-300 border border-slate-600 transition flex items-center gap-1" title="Spend 1 coin to roll 16 new pieces">
+              🎲 Reroll (1🪙)
+            </button>
+          </div>
+
+          <!-- Fixed Price Legend (All 9 Buyable Pieces) -->
+          <div class="grid grid-cols-5 sm:grid-cols-9 gap-1 mb-3 text-center text-[10px] bg-slate-900/70 p-2 rounded-lg border border-slate-800">
+            <div><span class="text-slate-300 font-semibold">Pawn</span><br><span class="text-amber-400 font-mono">2🪙</span></div>
+            <div><span class="text-slate-300 font-semibold">Knight</span><br><span class="text-amber-400 font-mono">5🪙</span></div>
+            <div><span class="text-slate-300 font-semibold">Bishop</span><br><span class="text-amber-400 font-mono">5🪙</span></div>
+            <div><span class="text-purple-300 font-semibold">Jester</span><br><span class="text-amber-400 font-mono">5🪙</span></div>
+            <div><span class="text-teal-300 font-semibold">Ninja</span><br><span class="text-amber-400 font-mono">6🪙</span></div>
+            <div><span class="text-sky-300 font-semibold">Cannon</span><br><span class="text-amber-400 font-mono">7🪙</span></div>
+            <div><span class="text-slate-300 font-semibold">Rook</span><br><span class="text-amber-400 font-mono">8🪙</span></div>
+            <div><span class="text-fuchsia-300 font-semibold">Witch</span><br><span class="text-amber-400 font-mono">9🪙</span></div>
+            <div><span class="text-slate-300 font-semibold">Queen</span><br><span class="text-amber-400 font-mono">14🪙</span></div>
+          </div>
+
+          <!-- 16 Random Shop Slots (4x4 Grid) -->
+          <div id="shop-grid" class="grid grid-cols-4 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Ready / Lock-in Footer -->
+        <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
+          <div class="text-xs text-slate-300">
+            <span id="validation-msg" class="text-amber-300 font-medium">⚠️ Place your King on the board to continue.</span>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <button onclick="autoPlaceRemaining()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200 transition">
+              Auto-Place
+            </button>
+            <button onclick="confirmDraft()" id="confirm-draft-btn" disabled class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-bold text-white shadow transition">
+              Lock In Army ✓
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATTLE MODE SIDEBAR -->
+      <div id="battle-panel" class="hidden flex-col gap-4">
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200">Army Matchup & Material</h2>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openDrawOfferModal()" id="offer-draw-btn" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:pointer-events-none border border-slate-600 text-xs font-semibold text-sky-300 transition">
+                ½ Offer Draw
+              </button>
+              <button onclick="openResignModal()" id="resign-btn" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-40 disabled:pointer-events-none border border-rose-500/40 text-xs font-semibold text-rose-300 transition">
+                🏳️ Resign
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-900/90 border border-slate-700/80 rounded-lg p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-white inline-block"></span> White Army
+                </span>
+                <span id="white-mat-score" class="font-mono text-xs text-amber-400">0 pts</span>
+              </div>
+              <div id="white-army-summary" class="text-xs text-slate-400 leading-relaxed"></div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700/80 rounded-lg p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 inline-block"></span> Black Army
+                </span>
+                <span id="black-mat-score" class="font-mono text-xs text-amber-400">0 pts</span>
+              </div>
+              <div id="black-army-summary" class="text-xs text-slate-400 leading-relaxed"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Move History -->
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 shadow-lg flex-1">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200">Battle Log</h2>
+            <span id="move-count-badge" class="font-mono text-xs text-slate-400">0 moves</span>
+          </div>
+          <div id="move-history" class="h-64 overflow-y-auto bg-slate-900/90 border border-slate-800 rounded-lg p-3 font-mono text-xs space-y-1 text-slate-300">
+            <div class="text-slate-500 italic">Armies deployed! White makes the first move.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- PRIVACY PASS-AND-PLAY OVERLAY -->
+  <div id="handoff-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
+      <div class="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 text-3xl flex items-center justify-center mx-auto mb-4">
+        🛡️
+      </div>
+      <h2 id="handoff-title" class="text-2xl font-extrabold text-white mb-2">White's Army is Locked!</h2>
+      <p id="handoff-desc" class="text-sm text-slate-300 mb-6 leading-relaxed">
+        White's formation is now hidden so Black can't peek. Pass the device to <strong class="text-white">Black</strong> to draft their army with the same <span id="handoff-coins" class="text-amber-400 font-mono font-bold">35</span> coin budget.
+      </p>
+      <button onclick="dismissHandoff()" id="handoff-btn" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm tracking-wide shadow-lg transition">
+        I am Black — Start My Draft →
+      </button>
+    </div>
+  </div>
+
+  <!-- MUTUAL DRAW OFFER MODAL -->
+  <div id="draw-offer-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+      <div class="text-4xl mb-2">🤝</div>
+      <h3 class="text-xl font-extrabold text-white mb-1">Draw Offered</h3>
+      <p id="draw-offer-text" class="text-sm text-slate-300 mb-5 leading-relaxed">
+        White proposes a draw. Does Black agree to end the match in a draw?
+      </p>
+      <div class="flex gap-2">
+        <button onclick="declineDrawOffer()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          Decline & Play On
+        </button>
+        <button onclick="acceptDrawOffer()" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-xs font-extrabold text-slate-950 transition">
+          Accept Draw (½-½)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESIGN CONFIRMATION MODAL -->
+  <div id="resign-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+      <div class="text-4xl mb-2">🏳️</div>
+      <h3 class="text-xl font-extrabold text-white mb-1">Resign Match?</h3>
+      <p id="resign-confirm-text" class="text-sm text-slate-300 mb-5 leading-relaxed">
+        Are you sure White wants to resign and award victory to Black?
+      </p>
+      <div class="flex gap-2">
+        <button onclick="closeResignModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          Cancel
+        </button>
+        <button onclick="confirmResign()" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-extrabold text-white transition">
+          Yes, Resign
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAWN PROMOTION MODAL -->
+  <div id="promotion-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-lg w-full text-center shadow-2xl">
+      <h3 class="font-extrabold text-base text-white mb-1">Promote Pawn!</h3>
+      <p class="text-xs text-slate-400 mb-4">Choose a piece to promote your pawn into:</p>
+      <div id="promotion-choices" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+      <div id="gameover-icon" class="text-5xl mb-3">🏆</div>
+      <h2 id="gameover-title" class="text-2xl font-extrabold text-white mb-1">Checkmate!</h2>
+      <p id="gameover-subtitle" class="text-sm text-slate-300 mb-6">White wins the battle!</p>
+      <div class="flex gap-2">
+        <button onclick="document.getElementById('gameover-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          Inspect Board
+        </button>
+        <button onclick="startNewMatch()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-extrabold text-slate-950 transition">
+          Play Again ↻
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. EXTENSIBLE PIECE REGISTRY & CUSTOM RULES ENGINE
+    // =========================================================================
+    const SHOP_SIZE = 16;
+    const MIN_BUDGET = 20;
+    const MAX_BUDGET = 60;
+
+    function isPieceInvisibleTo(piece, viewerColor) {
+      return Boolean(piece && piece.invisibleTurns && piece.invisibleTurns > 0 && piece.color !== viewerColor);
+    }
+
+    function getPerceivedPiece(board, r, c, viewerColor) {
+      const p = board[r][c];
+      if (!p) return null;
+      if (viewerColor && isPieceInvisibleTo(p, viewerColor)) return null;
+      return p;
+    }
+
+    function slideMoves(board, r, c, color, dirs, viewerColor = null) {
+      const moves = [];
+      for (const [dr, dc] of dirs) {
+        let nr = r + dr;
+        let nc = c + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const target = getPerceivedPiece(board, nr, nc, viewerColor);
+          if (!target) {
+            moves.push({ r: nr, c: nc });
+          } else {
+            if (target.color !== color) {
+              moves.push({ r: nr, c: nc });
+            }
+            break;
+          }
+          nr += dr;
+          nc += dc;
+        }
+      }
+      return moves;
+    }
+
+    function stepMoves(board, r, c, color, offsets, viewerColor = null) {
+      const moves = [];
+      for (const [dr, dc] of offsets) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const target = getPerceivedPiece(board, nr, nc, viewerColor);
+          if (!target || target.color !== color) {
+            moves.push({ r: nr, c: nc });
+          }
+        }
+      }
+      return moves;
+    }
+
+    function getCannonScreenAttacks(board, r, c, color, viewerColor = null) {
+      const attacks = [];
+      const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+      for (const [dr, dc] of orthoDirs) {
+        let nr = r + dr;
+        let nc = c + dc;
+        let screenFound = false;
+
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const target = getPerceivedPiece(board, nr, nc, viewerColor);
+          if (!screenFound) {
+            if (target) {
+              screenFound = true;
+            }
+          } else {
+            if (target) {
+              if (target.color !== color) {
+                attacks.push({ r: nr, c: nc });
+              }
+              break;
+            }
+          }
+          nr += dr;
+          nc += dc;
+        }
+      }
+      return attacks;
+    }
+
+    const JESTER_ORTHO_DIRS = [
+      [-1, 0], [1, 0], [0, -1], [0, 1]
+    ];
+    const JESTER_ATTACK_OFFSETS = [
+      [-1, -1], [-1, 1], [1, -1], [1, 1]
+    ];
+    const NINJA_DIAG_DIRS = [
+      [-1, -1], [-1, 1], [1, -1], [1, 1]
+    ];
+    const KNIGHT_JUMP_OFFSETS = [
+      [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+      [1, -2],  [1, 2],  [2, -1],  [2, 1]
+    ];
+    const KING_RING_OFFSETS = [
+      [-1, -1], [-1, 0], [-1, 1],
+      [0, -1],           [0, 1],
+      [1, -1],  [1, 0],  [1, 1]
+    ];
+
+    const PIECE_REGISTRY = {
+      p: {
+        id: 'p',
+        name: 'Pawn',
+        cost: 2,
+        value: 1,
+        shopWeight: 6,
+        promotable: false,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          const moves = [];
+          const dir = piece.color === 'w' ? -1 : 1;
+          const startRow = piece.color === 'w' ? 6 : 1;
+          const promoRow = piece.color === 'w' ? 0 : 7;
+
+          const r1 = r + dir;
+          if (r1 >= 0 && r1 < 8 && !getPerceivedPiece(board, r1, c, viewerColor)) {
+            moves.push({ r: r1, c, isPromotion: r1 === promoRow });
+            const r2 = r + dir * 2;
+            if (r === startRow && r2 >= 0 && r2 < 8 && !getPerceivedPiece(board, r2, c, viewerColor)) {
+              moves.push({ r: r2, c });
+            }
+          }
+
+          for (const dc of [-1, 1]) {
+            const nc = c + dc;
+            if (r1 >= 0 && r1 < 8 && nc >= 0 && nc < 8) {
+              const target = getPerceivedPiece(board, r1, nc, viewerColor);
+              if (target && target.color !== piece.color) {
+                moves.push({ r: r1, c: nc, isPromotion: r1 === promoRow });
+              }
+            }
+          }
+          return moves;
+        },
+        getAttackSquares(board, r, c, piece) {
+          const attacks = [];
+          const dir = piece.color === 'w' ? -1 : 1;
+          const nr = r + dir;
+          if (nr >= 0 && nr < 8) {
+            if (c - 1 >= 0) attacks.push({ r: nr, c: c - 1 });
+            if (c + 1 < 8) attacks.push({ r: nr, c: c + 1 });
+          }
+          return attacks;
+        }
+      },
+      n: {
+        id: 'n',
+        name: 'Knight',
+        cost: 5,
+        value: 3,
+        shopWeight: 3,
+        promotable: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          return stepMoves(board, r, c, piece.color, KNIGHT_JUMP_OFFSETS, viewerColor);
+        }
+      },
+      b: {
+        id: 'b',
+        name: 'Bishop',
+        cost: 5,
+        value: 3,
+        shopWeight: 3,
+        promotable: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          return slideMoves(board, r, c, piece.color, NINJA_DIAG_DIRS, viewerColor);
+        }
+      },
+      j: {
+        id: 'j',
+        name: 'Jester',
+        cost: 5,
+        value: 3.5,
+        shopWeight: 3,
+        promotable: true,
+        stunOnCapture: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          const moves = [];
+          // 1. Movement ONLY: 1 or 2 orthogonal steps onto empty squares
+          for (const [dr, dc] of JESTER_ORTHO_DIRS) {
+            for (let step = 1; step <= 2; step++) {
+              const nr = r + dr * step;
+              const nc = c + dc * step;
+              if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
+              if (getPerceivedPiece(board, nr, nc, viewerColor)) break;
+              moves.push({ r: nr, c: nc });
+            }
+          }
+          // 2. Attack ONLY: 4 adjacent diagonal squares, only if occupied by a visible enemy piece
+          for (const [dr, dc] of JESTER_ATTACK_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (target && target.color !== piece.color) {
+                moves.push({ r: nr, c: nc });
+              }
+            }
+          }
+          return moves;
+        },
+        getAttackSquares(board, r, c, piece, viewerColor = null) {
+          return stepMoves(board, r, c, piece.color, JESTER_ATTACK_OFFSETS, viewerColor);
+        }
+      },
+      ninja: {
+        id: 'ninja',
+        name: 'Ninja',
+        cost: 6,
+        value: 4,
+        shopWeight: 2.5,
+        promotable: true,
+        stealthOnCapture: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          const moves = [];
+          const isInvisible = Boolean(piece.invisibleTurns && piece.invisibleTurns > 0);
+
+          // 1. Green squares (Move ONLY): 1 step orthogonally onto empty squares
+          for (const [dr, dc] of JESTER_ORTHO_DIRS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !getPerceivedPiece(board, nr, nc, viewerColor)) {
+              moves.push({ r: nr, c: nc });
+            }
+          }
+
+          // 2. Purple squares (Move & Attack): 1 to 2 square diagonal slide
+          //    Note: While invisible, Ninja CANNOT attack/capture!
+          for (const [dr, dc] of NINJA_DIAG_DIRS) {
+            for (let step = 1; step <= 2; step++) {
+              const nr = r + dr * step;
+              const nc = c + dc * step;
+              if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (!target) {
+                moves.push({ r: nr, c: nc });
+              } else {
+                if (!isInvisible && target.color !== piece.color) {
+                  moves.push({ r: nr, c: nc });
+                }
+                break;
+              }
+            }
+          }
+          return moves;
+        },
+        getAttackSquares(board, r, c, piece, viewerColor = null) {
+          // While invisible, the Ninja cannot attack or deliver Check
+          if (piece.invisibleTurns && piece.invisibleTurns > 0) return [];
+          const attacks = [];
+          for (const [dr, dc] of NINJA_DIAG_DIRS) {
+            for (let step = 1; step <= 2; step++) {
+              const nr = r + dr * step;
+              const nc = c + dc * step;
+              if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (!target) {
+                attacks.push({ r: nr, c: nc });
+              } else {
+                if (target.color !== piece.color) {
+                  attacks.push({ r: nr, c: nc });
+                }
+                break;
+              }
+            }
+          }
+          return attacks;
+        }
+      },
+      cannon: {
+        id: 'cannon',
+        name: 'Cannon',
+        cost: 7,
+        value: 4,
+        shopWeight: 2.5,
+        promotable: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          const moves = [];
+          for (const [dr, dc] of KING_RING_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !getPerceivedPiece(board, nr, nc, viewerColor)) {
+              moves.push({ r: nr, c: nc });
+            }
+          }
+          return moves.concat(getCannonScreenAttacks(board, r, c, piece.color, viewerColor));
+        },
+        getAttackSquares(board, r, c, piece, viewerColor = null) {
+          return getCannonScreenAttacks(board, r, c, piece.color, viewerColor);
+        }
+      },
+      r: {
+        id: 'r',
+        name: 'Rook',
+        cost: 8,
+        value: 5,
+        shopWeight: 2,
+        promotable: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          return slideMoves(board, r, c, piece.color, JESTER_ORTHO_DIRS, viewerColor);
+        }
+      },
+      witch: {
+        id: 'witch',
+        name: 'Witch',
+        cost: 9,
+        value: 5,
+        shopWeight: 1.5,
+        promotable: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          const moves = [];
+          // 1. Movement ONLY: Knight jumps onto empty squares
+          for (const [dr, dc] of KNIGHT_JUMP_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !getPerceivedPiece(board, nr, nc, viewerColor)) {
+              moves.push({ r: nr, c: nc });
+            }
+          }
+          // 2. Attack / Hex: 8 adjacent King-ring squares occupied by visible enemy pieces
+          for (const [dr, dc] of KING_RING_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (target && target.color !== piece.color) {
+                const isLethalTarget = (target.type === 'p' || target.type === 'k');
+                moves.push({
+                  r: nr,
+                  c: nc,
+                  isHexPolymorph: !isLethalTarget
+                });
+              }
+            }
+          }
+          return moves;
+        },
+        getAttackSquares(board, r, c, piece, viewerColor = null) {
+          return stepMoves(board, r, c, piece.color, KING_RING_OFFSETS, viewerColor);
+        }
+      },
+      q: {
+        id: 'q',
+        name: 'Queen',
+        cost: 14,
+        value: 9,
+        shopWeight: 1,
+        promotable: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          return slideMoves(board, r, c, piece.color, [
+            ...NINJA_DIAG_DIRS,
+            ...JESTER_ORTHO_DIRS
+          ], viewerColor);
+        }
+      },
+      k: {
+        id: 'k',
+        name: 'King',
+        cost: 0,
+        value: 0,
+        shopWeight: 0,
+        promotable: false,
+        isRoyal: true,
+        getPseudoMoves(board, r, c, piece, viewerColor = null) {
+          return stepMoves(board, r, c, piece.color, KING_RING_OFFSETS, viewerColor);
+        }
+      }
+    };
+
+    const SHOP_POOL = Object.values(PIECE_REGISTRY).filter(p => p.shopWeight > 0);
+    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+    function getPieceSVG(color, type, extraClass = '') {
+      const isW = color === 'w';
+      const fill = isW ? '#ffffff' : '#1e293b';
+      const stroke = isW ? '#0f172a' : '#f8fafc';
+      const accent = isW ? '#cbd5e1' : '#475569';
+      const jesterAccent = isW ? '#9333ea' : '#c084fc';
+      const witchAccent = isW ? '#c026d3' : '#e879f9';
+      const ninjaBand = isW ? '#0d9488' : '#2dd4bf';
+
+      const svgs = {
+        p: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        r: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke="${accent}"/></g></svg>`,
+        cannon: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22 L33 14 L35 21 L14 28 Z"/><circle cx="17" cy="31" r="6"/><circle cx="17" cy="31" r="2.2" fill="${stroke}" stroke="none"/><path d="M23 35 H35" stroke-width="2.5"/><path d="M12 24 C8 23, 7 19, 10 17" fill="none" stroke-width="2"/></g></svg>`,
+        j: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 34h21v3.5H12z"/><path d="M13 34 L10 19 L18 25 L22.5 13 L27 25 L35 19 L32 34 Z"/><circle cx="9.5" cy="17.5" r="2.5" fill="${jesterAccent}"/><circle cx="22.5" cy="10.5" r="2.6" fill="${jesterAccent}"/><circle cx="35.5" cy="17.5" r="2.5" fill="${jesterAccent}"/></g></svg>`,
+        ninja: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="22.5" cy="23.5" r="13"/><path d="M32 14 L39 11 L36 16 L40 18 L34 18.5 Z" fill="${ninjaBand}"/><path d="M10.5 21.5 Q22.5 19.5 34.5 21.5 L34 26 Q22.5 24 11 26 Z" fill="${stroke}"/><circle cx="17.5" cy="23.3" r="1.6" fill="${ninjaBand}" stroke="none"/><circle cx="27.5" cy="23.3" r="1.6" fill="${ninjaBand}" stroke="none"/><path d="M11 17.5 Q22.5 15 34 17.5" fill="none" stroke="${ninjaBand}" stroke-width="2.4"/></g></svg>`,
+        witch: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="22.5" cy="34.5" rx="15.5" ry="4"/><path d="M14 34 L20.5 11 L28.5 8.5 L25.5 14.5 L31 34 Z"/><path d="M15.8 28.5 Q22.5 30.5 29.2 28.5" fill="none" stroke="${witchAccent}" stroke-width="2.4"/><rect x="20.5" y="27" width="4" height="3.2" rx="0.6" fill="${witchAccent}" stroke="${stroke}" stroke-width="1.2"/></g></svg>`,
+        n: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/><circle cx="14.5" cy="15.5" r="1.2" fill="${stroke}" stroke="none"/></g></svg>`,
+        b: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><g fill="${fill}" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="${accent}" fill="none"/></g></svg>`,
+        q: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="${accent}"/></g></svg>`,
+        k: `<svg viewBox="0 0 45 45" class="piece-svg ${extraClass}"><g fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke="${stroke}"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" fill="none" stroke="${accent}"/></g></svg>`
+      };
+      return svgs[type] || '';
+    }
+
+    // =========================================================================
+    // 2. GAME STATE & SMOOTH FLIP ENGINE
+    // =========================================================================
+    let state = {};
+    let flipTimeout = null;
+    let bannerTimeout = null;
+    let isAnimatingFlip = false;
+
+    function createEmptyBoard() {
+      return Array.from({ length: 8 }, () => Array(8).fill(null));
+    }
+
+    function createPlayerDraft(color, budget) {
+      return {
+        color,
+        coins: budget,
+        barracks: [
+          { uid: `${color}-king`, type: 'k', cost: 0, isKing: true }
+        ],
+        shop: generateShopItems(),
+        placements: {}
+      };
+    }
+
+    function generateShopItems() {
+      const totalWeight = SHOP_POOL.reduce((acc, item) => acc + item.shopWeight, 0);
+      const items = [];
+      for (let i = 0; i < SHOP_SIZE; i++) {
+        let roll = Math.random() * totalWeight;
+        let chosen = SHOP_POOL[0];
+        for (const candidate of SHOP_POOL) {
+          roll -= candidate.shopWeight;
+          if (roll <= 0) {
+            chosen = candidate;
+            break;
+          }
+        }
+        items.push({
+          shopId: `shop-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          type: chosen.id,
+          cost: chosen.cost,
+          sold: false
+        });
+      }
+      return items;
+    }
+
+    function startNewMatch() {
+      if (flipTimeout) clearTimeout(flipTimeout);
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      isAnimatingFlip = false;
+
+      const boardEl = document.getElementById('chessboard');
+      if (boardEl) {
+        boardEl.style.transform = '';
+        boardEl.classList.remove('is-flipping');
+      }
+
+      const sharedBudget = Math.floor(Math.random() * (MAX_BUDGET - MIN_BUDGET + 1)) + MIN_BUDGET;
+
+      state = {
+        phase: 'DRAFT_WHITE',
+        sharedBudget,
+        flipped: false,
+        drafts: {
+          w: createPlayerDraft('w', sharedBudget),
+          b: createPlayerDraft('b', sharedBudget)
+        },
+        selectedBarracksUid: `w-king`,
+        selectedBoardCoord: null,
+        board: createEmptyBoard(),
+        turn: 'w',
+        legalMoves: [],
+        lastMove: null,
+        ambushSquare: null,
+        moveHistory: [],
+        pendingPromotion: null
+      };
+
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('handoff-modal').classList.add('hidden');
+      document.getElementById('promotion-modal').classList.add('hidden');
+      document.getElementById('draw-offer-modal').classList.add('hidden');
+      document.getElementById('resign-modal').classList.add('hidden');
+      document.getElementById('turn-banner-overlay').classList.remove('active');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 3. DRAFT PHASE ACTIONS
+    // =========================================================================
+    function getActiveDraft() {
+      return state.phase === 'DRAFT_WHITE' ? state.drafts.w : state.drafts.b;
+    }
+
+    function isDeployRow(color, r) {
+      return color === 'w' ? (r === 6 || r === 7) : (r === 0 || r === 1);
+    }
+
+    function buyShopItem(shopId) {
+      const draft = getActiveDraft();
+      const item = draft.shop.find(s => s.shopId === shopId);
+      if (!item || item.sold || draft.coins < item.cost) return;
+
+      const totalOwned = draft.barracks.length + Object.keys(draft.placements).length;
+      if (totalOwned >= 16) {
+        flashHint('⚠️ Maximum 16 pieces allowed (2 full rows of 8 squares)!');
+        return;
+      }
+
+      draft.coins -= item.cost;
+      item.sold = true;
+      const newPiece = {
+        uid: `${draft.color}-${item.type}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        type: item.type,
+        cost: item.cost,
+        isKing: false,
+        fromShopId: item.shopId
+      };
+      draft.barracks.push(newPiece);
+      state.selectedBarracksUid = newPiece.uid;
+      state.selectedBoardCoord = null;
+      renderAll();
+    }
+
+    function rerollShop() {
+      const draft = getActiveDraft();
+      if (draft.coins < 1) {
+        flashHint('⚠️ Not enough coins to reroll!');
+        return;
+      }
+      draft.coins -= 1;
+      draft.shop = generateShopItems();
+      renderAll();
+    }
+
+    function refundPiece(uid, fromCoord = null) {
+      const draft = getActiveDraft();
+      let piece = null;
+
+      if (fromCoord) {
+        piece = draft.placements[fromCoord];
+        if (!piece || piece.isKing) return;
+        delete draft.placements[fromCoord];
+      } else {
+        const idx = draft.barracks.findIndex(p => p.uid === uid);
+        if (idx === -1) return;
+        piece = draft.barracks[idx];
+        if (piece.isKing) return;
+        draft.barracks.splice(idx, 1);
+      }
+
+      draft.coins += piece.cost;
+      const shopSlot = draft.shop.find(s => s.shopId === piece.fromShopId);
+      if (shopSlot) shopSlot.sold = false;
+
+      if (state.selectedBarracksUid === uid) {
+        state.selectedBarracksUid = draft.barracks[0]?.uid || null;
+      }
+      state.selectedBoardCoord = null;
+      renderAll();
+    }
+
+    function selectBarracksPiece(uid) {
+      state.selectedBarracksUid = (state.selectedBarracksUid === uid) ? null : uid;
+      state.selectedBoardCoord = null;
+      renderAll();
+    }
+
+    function handleDraftSquareClick(r, c) {
+      const draft = getActiveDraft();
+      if (!isDeployRow(draft.color, r)) {
+        flashHint(`⚠️ You can only deploy pieces on your first 2 rows (${draft.color === 'w' ? 'Ranks 1–2' : 'Ranks 7–8'}).`);
+        return;
+      }
+
+      const coord = `${r},${c}`;
+      const existingPiece = draft.placements[coord];
+
+      if (state.selectedBarracksUid) {
+        const idx = draft.barracks.findIndex(p => p.uid === state.selectedBarracksUid);
+        if (idx !== -1) {
+          const pieceToPlace = draft.barracks[idx];
+          if (existingPiece) {
+            draft.barracks.push(existingPiece);
+          }
+          draft.barracks.splice(idx, 1);
+          draft.placements[coord] = pieceToPlace;
+          state.selectedBarracksUid = draft.barracks[0]?.uid || null;
+          state.selectedBoardCoord = null;
+          renderAll();
+          return;
+        }
+      }
+
+      if (state.selectedBoardCoord) {
+        if (state.selectedBoardCoord === coord) {
+          state.selectedBoardCoord = null;
+          renderAll();
+          return;
+        }
+        const movingPiece = draft.placements[state.selectedBoardCoord];
+        if (movingPiece) {
+          if (existingPiece) {
+            draft.placements[state.selectedBoardCoord] = existingPiece;
+          } else {
+            delete draft.placements[state.selectedBoardCoord];
+          }
+          draft.placements[coord] = movingPiece;
+          state.selectedBoardCoord = null;
+          renderAll();
+          return;
+        }
+      }
+
+      if (existingPiece) {
+        state.selectedBoardCoord = coord;
+        state.selectedBarracksUid = null;
+        renderAll();
+      }
+    }
+
+    function handleDraftSquareRightClick(e, r, c) {
+      e.preventDefault();
+      if (state.phase !== 'DRAFT_WHITE' && state.phase !== 'DRAFT_BLACK') return;
+      const draft = getActiveDraft();
+      const coord = `${r},${c}`;
+      const piece = draft.placements[coord];
+      if (!piece) return;
+
+      if (piece.isKing) {
+        delete draft.placements[coord];
+        draft.barracks.unshift(piece);
+        state.selectedBarracksUid = piece.uid;
+        renderAll();
+      } else {
+        refundPiece(piece.uid, coord);
+      }
+    }
+
+    function autoPlaceRemaining() {
+      const draft = getActiveDraft();
+      if (draft.barracks.length === 0) return;
+
+      const validRows = draft.color === 'w' ? [7, 6] : [0, 1];
+      const preferredCols = [4, 3, 5, 2, 6, 1, 7, 0];
+      const openCoords = [];
+
+      for (const r of validRows) {
+        for (const c of preferredCols) {
+          const coord = `${r},${c}`;
+          if (!draft.placements[coord]) openCoords.push(coord);
+        }
+      }
+
+      while (draft.barracks.length > 0 && openCoords.length > 0) {
+        const piece = draft.barracks.shift();
+        const targetCoord = openCoords.shift();
+        draft.placements[targetCoord] = piece;
+      }
+
+      state.selectedBarracksUid = null;
+      state.selectedBoardCoord = null;
+      renderAll();
+    }
+
+    function isKingPlaced(draft) {
+      return Object.values(draft.placements).some(p => p.isKing);
+    }
+
+    function confirmDraft() {
+      const draft = getActiveDraft();
+      if (!isKingPlaced(draft)) return;
+
+      if (state.phase === 'DRAFT_WHITE') {
+        state.phase = 'DRAFT_BLACK';
+        state.selectedBarracksUid = `b-king`;
+        state.selectedBoardCoord = null;
+        state.flipped = true;
+
+        document.getElementById('handoff-coins').textContent = state.sharedBudget;
+        document.getElementById('handoff-modal').classList.remove('hidden');
+        renderAll();
+      } else if (state.phase === 'DRAFT_BLACK') {
+        startBattlePhase();
+      }
+    }
+
+    function dismissHandoff() {
+      document.getElementById('handoff-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 4. BATTLE PHASE & CUSTOM CHESS RULES ENGINE
+    // =========================================================================
+    function startBattlePhase() {
+      state.phase = 'BATTLE';
+      state.flipped = false;
+      state.selectedBarracksUid = null;
+      state.selectedBoardCoord = null;
+      state.board = createEmptyBoard();
+      state.turn = 'w';
+      state.legalMoves = [];
+      state.lastMove = null;
+      state.ambushSquare = null;
+      state.moveHistory = [];
+
+      for (const [coord, p] of Object.entries(state.drafts.w.placements)) {
+        const [r, c] = coord.split(',').map(Number);
+        state.board[r][c] = { color: 'w', type: p.type, stunnedTurns: 0, invisibleTurns: 0 };
+      }
+      for (const [coord, p] of Object.entries(state.drafts.b.placements)) {
+        const [r, c] = coord.split(',').map(Number);
+        state.board[r][c] = { color: 'b', type: p.type, stunnedTurns: 0, invisibleTurns: 0 };
+      }
+
+      renderAll();
+      showTurnTransitionBanner('w', isKingInCheck(state.board, 'w'), null);
+      checkEndOfTurnConditions();
+    }
+
+    function showTurnTransitionBanner(nextColor, inCheck, specialAlert) {
+      const overlay = document.getElementById('turn-banner-overlay');
+      const card = document.getElementById('turn-banner-card');
+      const dot = document.getElementById('turn-banner-dot');
+      const main = document.getElementById('turn-banner-main');
+      const alertEl = document.getElementById('turn-banner-alert');
+
+      if (nextColor === 'w') {
+        card.className = 'px-6 py-4 rounded-2xl border-2 border-slate-200 bg-slate-900/90 text-white shadow-2xl backdrop-blur-md text-center';
+        dot.className = 'w-3 h-3 rounded-full bg-white ring-4 ring-white/25';
+        main.textContent = "WHITE'S TURN";
+      } else {
+        card.className = 'px-6 py-4 rounded-2xl border-2 border-amber-400/80 bg-slate-950/92 text-amber-300 shadow-2xl backdrop-blur-md text-center';
+        dot.className = 'w-3 h-3 rounded-full bg-slate-900 border-2 border-amber-400 ring-4 ring-amber-400/25';
+        main.textContent = "BLACK'S TURN";
+      }
+
+      if (inCheck) {
+        alertEl.textContent = '⚠️ CHECK!';
+        alertEl.className = 'mt-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full inline-block bg-rose-500 text-white';
+      } else if (specialAlert === 'ambush') {
+        alertEl.textContent = '🥷 AMBUSH! HIDDEN NINJA REVEALED!';
+        alertEl.className = 'mt-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full inline-block bg-teal-500 text-slate-950';
+      } else if (specialAlert === 'stealth') {
+        alertEl.textContent = '💨 NINJA VANISHED IN SMOKE!';
+        alertEl.className = 'mt-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full inline-block bg-teal-600 text-white';
+      } else if (specialAlert === 'stun') {
+        alertEl.textContent = '💫 ENEMY PIECE STUNNED!';
+        alertEl.className = 'mt-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full inline-block bg-purple-600 text-white';
+      } else {
+        alertEl.className = 'hidden';
+      }
+
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      overlay.classList.add('active');
+      bannerTimeout = setTimeout(() => {
+        overlay.classList.remove('active');
+      }, 1050);
+    }
+
+    function triggerAnimatedBoardFlip(targetFlipped) {
+      if (state.flipped === targetFlipped) {
+        renderBoard();
+        return;
+      }
+
+      const boardEl = document.getElementById('chessboard');
+      isAnimatingFlip = true;
+      boardEl.classList.add('is-flipping');
+
+      // Rotate the entire board 180deg while counter-rotating each square's content upright
+      boardEl.style.transform = 'rotateZ(180deg) scale(0.96)';
+      boardEl.querySelectorAll('.square-content').forEach(el => {
+        el.style.transform = 'rotateZ(-180deg)';
+      });
+
+      if (flipTimeout) clearTimeout(flipTimeout);
+      flipTimeout = setTimeout(() => {
+        // Snap orientation cleanly without double-animating
+        boardEl.style.transition = 'none';
+        boardEl.style.transform = 'rotateZ(0deg) scale(1)';
+        boardEl.classList.remove('is-flipping');
+
+        state.flipped = targetFlipped;
+        renderBoard();
+
+        // Force reflow and restore smooth transitions
+        void boardEl.offsetWidth;
+        boardEl.style.transition = '';
+        isAnimatingFlip = false;
+      }, 650);
+    }
+
+    function cloneBoard(board) {
+      return board.map(row => row.map(cell => (cell ? { ...cell } : null)));
+    }
+
+    function findKingPos(board, color) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color && PIECE_REGISTRY[p.type]?.isRoyal) {
+            return { r, c };
+          }
+        }
+      }
+      return null;
+    }
+
+    function isSquareAttacked(board, targetR, targetC, attackerColor, viewerColor = null) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p || p.color !== attackerColor) continue;
+
+          const def = PIECE_REGISTRY[p.type];
+          if (!def) continue;
+          const attacks = def.getAttackSquares
+            ? def.getAttackSquares(board, r, c, p, viewerColor)
+            : def.getPseudoMoves(board, r, c, p, viewerColor);
+          if (attacks.some(m => m.r === targetR && m.c === targetC)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function isKingInCheck(board, color, viewerColor = null) {
+      const kPos = findKingPos(board, color);
+      if (!kPos) return false;
+      const enemy = color === 'w' ? 'b' : 'w';
+      return isSquareAttacked(board, kPos.r, kPos.c, enemy, viewerColor);
+    }
+
+    function isKingStunned(board, color) {
+      const kPos = findKingPos(board, color);
+      if (!kPos) return false;
+      const king = board[kPos.r][kPos.c];
+      return Boolean(king && king.stunnedTurns && king.stunnedTurns > 0);
+    }
+
+    function getLegalMovesForSquare(board, r, c, viewerColor = null) {
+      const piece = board[r][c];
+      if (!piece) return [];
+      if (piece.stunnedTurns && piece.stunnedTurns > 0) return [];
+
+      const def = PIECE_REGISTRY[piece.type];
+      if (!def) return [];
+
+      const pseudo = def.getPseudoMoves(board, r, c, piece, viewerColor);
+      return pseudo.filter(move => {
+        const sim = cloneBoard(board);
+        if (move.isHexPolymorph) {
+          const target = sim[move.r][move.c];
+          if (target) {
+            sim[move.r][move.c] = {
+              color: target.color,
+              type: 'p',
+              stunnedTurns: 1,
+              invisibleTurns: 0
+            };
+          }
+        } else {
+          // If the move blindly lands on an invisible enemy Ninja, Option A halts the move on (r,c)
+          const hiddenEnemy = viewerColor && isPieceInvisibleTo(sim[move.r][move.c], viewerColor);
+          if (!hiddenEnemy) {
+            sim[move.r][move.c] = { ...piece };
+            sim[r][c] = null;
+          }
+        }
+        return !isKingInCheck(sim, piece.color, viewerColor);
+      });
+    }
+
+    function hasAnyLegalMoves(board, color, viewerColor = null) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color) {
+            if (getLegalMovesForSquare(board, r, c, viewerColor).length > 0) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // Detects if a move from (fromR, fromC) to (toR, toC) collides with or passes through
+    // an invisible enemy Ninja (Option A: Surprise Bump & Reveal)
+    function findInvisibleNinjaCollision(board, fromR, fromC, toR, toC, moverColor) {
+      const dr = toR - fromR;
+      const dc = toC - fromC;
+      const absR = Math.abs(dr);
+      const absC = Math.abs(dc);
+
+      // Sliding or straight/diagonal step paths (same rank, same file, or exact diagonal)
+      if (dr === 0 || dc === 0 || absR === absC) {
+        const stepR = Math.sign(dr);
+        const stepC = Math.sign(dc);
+        const steps = Math.max(absR, absC);
+        for (let s = 1; s <= steps; s++) {
+          const nr = fromR + stepR * s;
+          const nc = fromC + stepC * s;
+          const cell = board[nr][nc];
+          if (cell && isPieceInvisibleTo(cell, moverColor)) {
+            return { r: nr, c: nc, ninja: cell };
+          }
+        }
+        return null;
+      }
+
+      // Jumping pieces (Knight, Witch jump) only check the landing square
+      const destCell = board[toR][toC];
+      if (destCell && isPieceInvisibleTo(destCell, moverColor)) {
+        return { r: toR, c: toC, ninja: destCell };
+      }
+      return null;
+    }
+
+    // Detects dead positions where neither side can force checkmate
+    function isInsufficientMaterial(board) {
+      const nonKings = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.type !== 'k') {
+            nonKings.push({ ...p, r, c });
+          }
+        }
+      }
+
+      // King vs King
+      if (nonKings.length === 0) return true;
+
+      // King + single minor piece (Knight, Bishop, or Jester) vs King
+      if (nonKings.length === 1) {
+        const single = nonKings[0].type;
+        if (single === 'n' || single === 'b' || single === 'j') return true;
+      }
+
+      // King + Bishop vs King + Bishop on same-colored squares
+      if (
+        nonKings.length === 2 &&
+        nonKings[0].type === 'b' &&
+        nonKings[1].type === 'b' &&
+        nonKings[0].color !== nonKings[1].color
+      ) {
+        const sqColor1 = (nonKings[0].r + nonKings[0].c) % 2;
+        const sqColor2 = (nonKings[1].r + nonKings[1].c) % 2;
+        if (sqColor1 === sqColor2) return true;
+      }
+
+      return false;
+    }
+
+    function handleBattleSquareClick(r, c) {
+      if (state.phase !== 'BATTLE' || state.pendingPromotion || isAnimatingFlip) return;
+
+      const rawPiece = state.board[r][c];
+      const clickedPiece = isPieceInvisibleTo(rawPiece, state.turn) ? null : rawPiece;
+
+      if (state.selectedBoardCoord) {
+        const chosenMove = state.legalMoves.find(m => m.r === r && m.c === c);
+        if (chosenMove) {
+          const [fromR, fromC] = state.selectedBoardCoord.split(',').map(Number);
+          executeBattleMove(fromR, fromC, chosenMove);
+          return;
+        }
+      }
+
+      if (clickedPiece && clickedPiece.color === state.turn) {
+        if (clickedPiece.stunnedTurns && clickedPiece.stunnedTurns > 0) {
+          flashHint(`💫 This ${PIECE_REGISTRY[clickedPiece.type].name} is stunned and cannot move or attack this turn!`);
+          state.selectedBoardCoord = null;
+          state.legalMoves = [];
+          renderAll();
+          return;
+        }
+
+        const coord = `${r},${c}`;
+        if (state.selectedBoardCoord === coord) {
+          state.selectedBoardCoord = null;
+          state.legalMoves = [];
+        } else {
+          state.selectedBoardCoord = coord;
+          state.legalMoves = getLegalMovesForSquare(state.board, r, c, state.turn);
+        }
+        renderAll();
+        return;
+      }
+
+      state.selectedBoardCoord = null;
+      state.legalMoves = [];
+      renderAll();
+    }
+
+    function executeBattleMove(fromR, fromC, move) {
+      const movingPiece = state.board[fromR][fromC];
+
+      // Option A: Surprise Ambush check — if the opponent tries to land on or pass through
+      // an invisible Ninja, the Ninja is revealed and the moving piece is halted in place!
+      const collision = findInvisibleNinjaCollision(state.board, fromR, fromC, move.r, move.c, state.turn);
+      if (collision) {
+        finalizeAmbushReveal(fromR, fromC, collision.r, collision.c, collision.ninja);
+        return;
+      }
+
+      const capturedPiece = state.board[move.r][move.c];
+
+      if (move.isHexPolymorph) {
+        finalizeHexPolymorph(fromR, fromC, move.r, move.c, capturedPiece);
+        return;
+      }
+
+      if (move.isPromotion) {
+        state.pendingPromotion = {
+          fromR,
+          fromC,
+          toR: move.r,
+          toC: move.c,
+          color: movingPiece.color,
+          captured: capturedPiece
+        };
+        openPromotionModal(movingPiece.color);
+        return;
+      }
+
+      finalizeBattleMove(fromR, fromC, move.r, move.c, movingPiece.type, capturedPiece, null);
+    }
+
+    function decrementEndOfTurnEffects(moverColor) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = state.board[r][c];
+          if (cell && cell.color === moverColor) {
+            if (cell.stunnedTurns > 0) {
+              cell.stunnedTurns = Math.max(0, cell.stunnedTurns - 1);
+            }
+            if (cell.invisibleTurns > 0) {
+              cell.invisibleTurns = Math.max(0, cell.invisibleTurns - 1);
+            }
+          }
+        }
+      }
+    }
+
+    function finalizeAmbushReveal(fromR, fromC, ninjaR, ninjaC, ninjaPiece) {
+      const moverColor = state.turn;
+      const moverPiece = state.board[fromR][fromC];
+
+      decrementEndOfTurnEffects(moverColor);
+
+      // Reveal the hidden Ninja immediately; the moving piece stays halted at (fromR, fromC)
+      ninjaPiece.invisibleTurns = 0;
+
+      state.ambushSquare = `${ninjaR},${ninjaC}`;
+      state.lastMove = { from: `${fromR},${fromC}`, to: `${ninjaR},${ninjaC}`, isSecret: false };
+      state.selectedBoardCoord = null;
+      state.legalMoves = [];
+
+      const nextTurn = moverColor === 'w' ? 'b' : 'w';
+      state.turn = nextTurn;
+
+      const enemyInCheck = isKingInCheck(state.board, nextTurn, nextTurn);
+      const enemyCanMove = hasAnyLegalMoves(state.board, nextTurn, nextTurn);
+      const insufficient = isInsufficientMaterial(state.board);
+
+      let suffix = '';
+      if (!enemyCanMove) {
+        suffix = enemyInCheck ? '#' : ' (½-½)';
+      } else if (insufficient) {
+        suffix = ' (½-½)';
+      } else if (enemyInCheck) {
+        suffix = '+';
+      }
+
+      const moverName = PIECE_REGISTRY[moverPiece.type]?.name || 'Piece';
+      const notation = `🥷 Ambush! ${formatCoord(ninjaR, ninjaC)} halted ${moverName}${suffix}`;
+      state.moveHistory.push({ color: moverColor, notation, isSecret: false });
+      flashHint(`🥷 Surprise Ambush! Hidden Ninja revealed at ${formatCoord(ninjaR, ninjaC)} — ${moverName} halted!`);
+
+      renderStepper();
+      renderStatusBanner();
+      renderBattlePanel();
+
+      if (!enemyCanMove || insufficient) {
+        state.flipped = (nextTurn === 'b');
+        renderBoard();
+        checkEndOfTurnConditions();
+      } else {
+        const targetFlipped = (nextTurn === 'b');
+        showTurnTransitionBanner(nextTurn, enemyInCheck, 'ambush');
+        triggerAnimatedBoardFlip(targetFlipped);
+      }
+    }
+
+    function finalizeHexPolymorph(fromR, fromC, targetR, targetC, targetPiece) {
+      const moverColor = state.turn;
+
+      decrementEndOfTurnEffects(moverColor);
+
+      // Option A: Witch remains on (fromR, fromC); target transforms into a stunned Pawn
+      const victimName = PIECE_REGISTRY[targetPiece.type]?.name || 'Piece';
+      state.board[targetR][targetC] = {
+        color: targetPiece.color,
+        type: 'p',
+        stunnedTurns: 1,
+        invisibleTurns: 0
+      };
+
+      state.ambushSquare = null;
+      state.lastMove = { from: `${fromR},${fromC}`, to: `${targetR},${targetC}`, isSecret: false };
+      state.selectedBoardCoord = null;
+      state.legalMoves = [];
+
+      const nextTurn = moverColor === 'w' ? 'b' : 'w';
+      state.turn = nextTurn;
+
+      const enemyInCheck = isKingInCheck(state.board, nextTurn, nextTurn);
+      const enemyCanMove = hasAnyLegalMoves(state.board, nextTurn, nextTurn);
+      const insufficient = isInsufficientMaterial(state.board);
+
+      let suffix = '';
+      if (!enemyCanMove) {
+        suffix = enemyInCheck ? '#' : ' (½-½)';
+      } else if (insufficient) {
+        suffix = ' (½-½)';
+      } else if (enemyInCheck) {
+        suffix = '+';
+      }
+
+      const notation = `W${formatCoord(fromR, fromC)}✨${formatCoord(targetR, targetC)}=P${suffix}`;
+      state.moveHistory.push({ color: moverColor, notation, isSecret: false });
+      flashHint(`🪄 Witch hexed ${nextTurn === 'w' ? 'White' : 'Black'}'s ${victimName} into a stunned Pawn!`);
+
+      renderStepper();
+      renderStatusBanner();
+      renderBattlePanel();
+
+      if (!enemyCanMove || insufficient) {
+        state.flipped = (nextTurn === 'b');
+        renderBoard();
+        checkEndOfTurnConditions();
+      } else {
+        const targetFlipped = (nextTurn === 'b');
+        showTurnTransitionBanner(nextTurn, enemyInCheck, 'stun');
+        triggerAnimatedBoardFlip(targetFlipped);
+      }
+    }
+
+    function openPromotionModal(color) {
+      const choicesEl = document.getElementById('promotion-choices');
+      const promoTypes = Object.values(PIECE_REGISTRY).filter(p => p.promotable);
+      choicesEl.innerHTML = promoTypes.map(p => `
+        <button onclick="selectPromotion('${p.id}')" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex flex-col items-center gap-1 transition">
+          <div class="w-9 h-9 flex items-center justify-center">${getPieceSVG(color, p.id)}</div>
+          <span class="text-[10px] font-bold text-slate-200">${p.name}</span>
+        </button>
+      `).join('');
+      document.getElementById('promotion-modal').classList.remove('hidden');
+    }
+
+    function selectPromotion(newType) {
+      const p = state.pendingPromotion;
+      if (!p) return;
+      document.getElementById('promotion-modal').classList.add('hidden');
+      state.pendingPromotion = null;
+      finalizeBattleMove(p.fromR, p.fromC, p.toR, p.toC, newType, p.captured, newType);
+    }
+
+    function formatCoord(r, c) {
+      return `${FILES[c]}${8 - r}`;
+    }
+
+    function finalizeBattleMove(fromR, fromC, toR, toC, finalType, capturedPiece, promotedTo) {
+      const moverColor = state.turn;
+      const movingPiece = state.board[fromR][fromC];
+      const origType = movingPiece.type;
+      const wasAlreadyInvisible = Boolean(movingPiece.invisibleTurns && movingPiece.invisibleTurns > 0);
+
+      // Decrement stun and stealth counters on the mover's pieces as they finish their turn
+      decrementEndOfTurnEffects(moverColor);
+
+      const triggeredStun = Boolean(capturedPiece && PIECE_REGISTRY[capturedPiece.type]?.stunOnCapture);
+      const triggeredStealth = Boolean(capturedPiece && PIECE_REGISTRY[finalType]?.stealthOnCapture);
+
+      state.board[toR][toC] = {
+        color: moverColor,
+        type: finalType,
+        stunnedTurns: triggeredStun ? 1 : 0,
+        invisibleTurns: triggeredStealth ? 1 : 0
+      };
+      state.board[fromR][fromC] = null;
+
+      // Mask destination coordinates if the Ninja is invisible or just vanished into stealth
+      const isStealthMove = triggeredStealth || wasAlreadyInvisible;
+      state.ambushSquare = null;
+      state.lastMove = {
+        from: `${fromR},${fromC}`,
+        to: `${toR},${toC}`,
+        isSecret: isStealthMove,
+        ownerColor: moverColor
+      };
+      state.selectedBoardCoord = null;
+      state.legalMoves = [];
+
+      const nextTurn = moverColor === 'w' ? 'b' : 'w';
+      state.turn = nextTurn;
+
+      const enemyInCheck = isKingInCheck(state.board, nextTurn, nextTurn);
+      const enemyCanMove = hasAnyLegalMoves(state.board, nextTurn, nextTurn);
+      const insufficient = isInsufficientMaterial(state.board);
+
+      let suffix = '';
+      if (!enemyCanMove) {
+        suffix = enemyInCheck ? '#' : ' (½-½)';
+      } else if (insufficient) {
+        suffix = ' (½-½)';
+      } else if (enemyInCheck) {
+        suffix = '+';
+      }
+      if (triggeredStun) {
+        suffix += ' 💫';
+      }
+      if (triggeredStealth) {
+        suffix += ' 🥷';
+      }
+
+      if (triggeredStun && triggeredStealth) {
+        flashHint(`💫🥷 Ninja captured a Jester! Vanished in smoke AND stunned for 1 turn.`);
+      } else if (triggeredStun) {
+        flashHint(`💫 Jester captured! ${moverColor === 'w' ? 'White' : 'Black'}'s ${PIECE_REGISTRY[finalType].name} is stunned for 1 turn.`);
+      } else if (triggeredStealth) {
+        flashHint(`🥷 Smoke Bomb! ${moverColor === 'w' ? 'White' : 'Black'}'s Ninja vanished for 1 turn!`);
+      }
+
+      const prefixMap = { p: '', cannon: 'C', j: 'J', witch: 'W', ninja: 'Nj' };
+      const piecePrefix = origType in prefixMap ? prefixMap[origType] : origType.toUpperCase();
+      const captureMark = capturedPiece ? 'x' : '→';
+      const promoMark = promotedTo
+        ? `=${promotedTo === 'witch' ? 'W' : (promotedTo === 'cannon' ? 'C' : (promotedTo === 'ninja' ? 'Nj' : promotedTo.toUpperCase()))}`
+        : '';
+
+      const publicNotation = isStealthMove
+        ? `🥷 ${piecePrefix}${capturedPiece ? 'x' + formatCoord(toR, toC) : ''}→???${suffix}`
+        : `${piecePrefix}${formatCoord(fromR, fromC)}${captureMark}${formatCoord(toR, toC)}${promoMark}${suffix}`;
+      const ownerNotation = `${piecePrefix}${formatCoord(fromR, fromC)}${captureMark}${formatCoord(toR, toC)}${promoMark}${suffix}`;
+
+      state.moveHistory.push({
+        color: moverColor,
+        notation: ownerNotation,
+        publicNotation,
+        isSecret: isStealthMove
+      });
+      renderStepper();
+      renderStatusBanner();
+      renderBattlePanel();
+
+      const specialAlert = triggeredStun ? 'stun' : (triggeredStealth ? 'stealth' : null);
+
+      if (!enemyCanMove || insufficient) {
+        state.flipped = (nextTurn === 'b');
+        renderBoard();
+        checkEndOfTurnConditions();
+      } else {
+        const targetFlipped = (nextTurn === 'b');
+        showTurnTransitionBanner(nextTurn, enemyInCheck, specialAlert);
+        triggerAnimatedBoardFlip(targetFlipped);
+      }
+    }
+
+    function endMatchWithResult(iconText, titleText, subtitleText, logMarker = null) {
+      state.phase = 'GAMEOVER';
+      if (logMarker && state.moveHistory.length > 0) {
+        state.moveHistory[state.moveHistory.length - 1].notation += ` ${logMarker}`;
+      }
+      document.getElementById('gameover-icon').textContent = iconText;
+      document.getElementById('gameover-title').textContent = titleText;
+      document.getElementById('gameover-subtitle').textContent = subtitleText;
+      document.getElementById('gameover-modal').classList.remove('hidden');
+      renderStatusBanner();
+      renderBattlePanel();
+    }
+
+    function checkEndOfTurnConditions() {
+      const current = state.turn;
+      const inCheck = isKingInCheck(state.board, current, current);
+      const canMove = hasAnyLegalMoves(state.board, current, current);
+      const kingStunned = isKingStunned(state.board, current);
+
+      if (!canMove) {
+        if (inCheck) {
+          const winner = current === 'w' ? 'Black' : 'White';
+          const loser = current === 'w' ? 'White' : 'Black';
+          const detail = kingStunned
+            ? `${loser}'s King was stunned and unable to escape check! ${winner} wins by Checkmate!`
+            : `${winner} has defeated the enemy King and wins the battle!`;
+          endMatchWithResult('👑', 'Checkmate!', detail);
+        } else {
+          endMatchWithResult(
+            '🤝',
+            'Stalemate!',
+            `${current === 'w' ? 'White' : 'Black'} has no legal moves and is not in check. Match drawn!`
+          );
+        }
+        return;
+      }
+
+      if (isInsufficientMaterial(state.board)) {
+        endMatchWithResult(
+          '⚖️',
+          'Draw — Insufficient Material',
+          'Neither army has enough remaining pieces to force checkmate. Match drawn!',
+          '(½-½)'
+        );
+      }
+    }
+
+    // =========================================================================
+    // 5. DRAW OFFERS & RESIGNATION CONTROLS
+    // =========================================================================
+    function openDrawOfferModal() {
+      if (state.phase !== 'BATTLE' || isAnimatingFlip) return;
+      const proposer = state.turn === 'w' ? 'White' : 'Black';
+      const responder = state.turn === 'w' ? 'Black' : 'White';
+      document.getElementById('draw-offer-text').innerHTML =
+        `<strong class="text-white">${proposer}</strong> proposes a draw. Does <strong class="text-white">${responder}</strong> agree to end the match in a draw?`;
+      document.getElementById('draw-offer-modal').classList.remove('hidden');
+    }
+
+    function declineDrawOffer() {
+      document.getElementById('draw-offer-modal').classList.add('hidden');
+      const responder = state.turn === 'w' ? 'Black' : 'White';
+      flashHint(`⚔️ ${responder} declined the draw offer — the battle continues!`);
+    }
+
+    function acceptDrawOffer() {
+      document.getElementById('draw-offer-modal').classList.add('hidden');
+      endMatchWithResult(
+        '🤝',
+        'Draw by Agreement',
+        'Both commanders agreed to a mutual ceasefire. Match drawn!',
+        '(½-½)'
+      );
+    }
+
+    function openResignModal() {
+      if (state.phase !== 'BATTLE' || isAnimatingFlip) return;
+      const resigner = state.turn === 'w' ? 'White' : 'Black';
+      const winner = state.turn === 'w' ? 'Black' : 'White';
+      document.getElementById('resign-confirm-text').innerHTML =
+        `Are you sure <strong class="text-white">${resigner}</strong> wants to resign and award victory to <strong class="text-amber-300">${winner}</strong>?`;
+      document.getElementById('resign-modal').classList.remove('hidden');
+    }
+
+    function closeResignModal() {
+      document.getElementById('resign-modal').classList.add('hidden');
+    }
+
+    function confirmResign() {
+      document.getElementById('resign-modal').classList.add('hidden');
+      const resigner = state.turn === 'w' ? 'White' : 'Black';
+      const winner = state.turn === 'w' ? 'Black' : 'White';
+      const score = state.turn === 'w' ? '(0-1)' : '(1-0)';
+      endMatchWithResult(
+        '🏳️',
+        `${resigner} Resigned`,
+        `${winner} wins the match by resignation!`,
+        score
+      );
+    }
+
+    // =========================================================================
+    // 6. RENDERING & UI SYNC
+    // =========================================================================
+    function toggleBoardFlip() {
+      if (isAnimatingFlip) return;
+      state.flipped = !state.flipped;
+      renderBoard();
+    }
+
+    function flashHint(msg) {
+      const el = document.getElementById('board-hint');
+      el.innerHTML = `<span class="text-amber-300 font-semibold">${msg}</span>`;
+    }
+
+    function renderAll() {
+      renderStepper();
+      renderStatusBanner();
+      renderBoard();
+      if (state.phase === 'DRAFT_WHITE' || state.phase === 'DRAFT_BLACK') {
+        document.getElementById('draft-panel').classList.remove('hidden');
+        document.getElementById('battle-panel').classList.add('hidden');
+        document.getElementById('battle-panel').classList.remove('flex');
+        renderDraftPanel();
+      } else {
+        document.getElementById('draft-panel').classList.add('hidden');
+        document.getElementById('battle-panel').classList.remove('hidden');
+        document.getElementById('battle-panel').classList.add('flex');
+        renderBattlePanel();
+      }
+    }
+
+    function renderStepper() {
+      const sW = document.getElementById('step-white');
+      const sB = document.getElementById('step-black');
+      const sBattle = document.getElementById('step-battle');
+
+      const activeCls = 'px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 font-bold';
+      const doneCls = 'px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      const idleCls = 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-400';
+
+      sW.className = state.phase === 'DRAFT_WHITE' ? activeCls : doneCls;
+      sB.className = state.phase === 'DRAFT_BLACK' ? activeCls : (state.phase === 'DRAFT_WHITE' ? idleCls : doneCls);
+      sBattle.className = (state.phase === 'BATTLE' || state.phase === 'GAMEOVER') ? activeCls : idleCls;
+    }
+
+    function renderStatusBanner() {
+      const dot = document.getElementById('turn-indicator');
+      const title = document.getElementById('status-title');
+      const sub = document.getElementById('status-subtitle');
+      const badge = document.getElementById('budget-badge');
+
+      if (state.phase === 'DRAFT_WHITE' || state.phase === 'DRAFT_BLACK') {
+        const isW = state.phase === 'DRAFT_WHITE';
+        const draft = getActiveDraft();
+        badge.classList.remove('hidden');
+        dot.className = isW
+          ? 'w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20'
+          : 'w-3.5 h-3.5 rounded-full bg-slate-950 border-2 border-slate-300 ring-4 ring-slate-400/20';
+        title.textContent = isW ? "White's Deployment Phase" : "Black's Deployment Phase";
+        sub.textContent = isW
+          ? "Spend coins in the Armory Shop & place pieces on Ranks 1–2."
+          : "Spend coins in the Armory Shop & place pieces on Ranks 7–8.";
+        document.getElementById('coins-remaining').textContent = draft.coins;
+        document.getElementById('coins-total').textContent = `/ ${state.sharedBudget}`;
+      } else {
+        badge.classList.add('hidden');
+        const isW = state.turn === 'w';
+        const inCheck = isKingInCheck(state.board, state.turn, state.turn);
+        const kingStunned = isKingStunned(state.board, state.turn);
+        dot.className = isW
+          ? 'w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/25'
+          : 'w-3.5 h-3.5 rounded-full bg-slate-950 border-2 border-slate-300 ring-4 ring-slate-400/25';
+
+        if (state.phase === 'GAMEOVER') {
+          title.textContent = 'Match Complete';
+          sub.textContent = 'Click "New Match" in the top bar for a fresh coin roll.';
+        } else {
+          const checkBadge = inCheck
+            ? `<span class="ml-1.5 px-2 py-0.5 text-xs bg-rose-500 text-white rounded uppercase">${kingStunned ? 'Stunned King in Check!' : 'Check!'}</span>`
+            : '';
+          title.innerHTML = `${isW ? "White's Turn" : "Black's Turn"} ${checkBadge}`;
+          if (inCheck && kingStunned) {
+            sub.textContent = 'Your King is stunned and cannot move — block or capture the attacker!';
+          } else if (inCheck) {
+            sub.textContent = 'Protect your King immediately!';
+          } else {
+            sub.textContent = 'Select any of your pieces to see legal moves.';
+          }
+        }
+      }
+    }
+
+    function renderBoard() {
+      const boardEl = document.getElementById('chessboard');
+      boardEl.innerHTML = '';
+
+      const isDraft = state.phase === 'DRAFT_WHITE' || state.phase === 'DRAFT_BLACK';
+      const draft = isDraft ? getActiveDraft() : null;
+      const viewerColor = state.phase === 'GAMEOVER' ? null : state.turn;
+      const kingInCheckPos = !isDraft && isKingInCheck(state.board, state.turn, viewerColor)
+        ? findKingPos(state.board, state.turn)
+        : null;
+
+      for (let visualR = 0; visualR < 8; visualR++) {
+        for (let visualC = 0; visualC < 8; visualC++) {
+          const r = state.flipped ? 7 - visualR : visualR;
+          const c = state.flipped ? 7 - visualC : visualC;
+          const coord = `${r},${c}`;
+          const isLight = (r + c) % 2 === 0;
+
+          const sq = document.createElement('div');
+          sq.className = `square relative flex items-center justify-center cursor-pointer ${isLight ? 'sq-light' : 'sq-dark'}`;
+
+          const content = document.createElement('div');
+          content.className = 'square-content';
+
+          if (visualC === 0) {
+            const rankLbl = document.createElement('span');
+            rankLbl.className = `absolute top-0.5 left-1 text-[10px] font-mono font-bold pointer-events-none ${isLight ? 'text-slate-600' : 'text-slate-200'}`;
+            rankLbl.textContent = 8 - r;
+            content.appendChild(rankLbl);
+          }
+          if (visualR === 7) {
+            const fileLbl = document.createElement('span');
+            fileLbl.className = `absolute bottom-0.5 right-1 text-[10px] font-mono font-bold pointer-events-none ${isLight ? 'text-slate-600' : 'text-slate-200'}`;
+            fileLbl.textContent = FILES[c];
+            content.appendChild(fileLbl);
+          }
+
+          if (isDraft) {
+            if (isDeployRow(draft.color, r)) {
+              sq.classList.add('sq-deploy-zone');
+            }
+            if (state.selectedBoardCoord === coord) {
+              sq.classList.add('sq-selected');
+            }
+            const placed = draft.placements[coord];
+            if (placed) {
+              content.insertAdjacentHTML('beforeend', getPieceSVG(draft.color, placed.type));
+            }
+            sq.onclick = () => handleDraftSquareClick(r, c);
+            sq.oncontextmenu = (e) => handleDraftSquareRightClick(e, r, c);
+          } else {
+            const hideLastMoveDest = Boolean(
+              state.lastMove &&
+              state.lastMove.isSecret &&
+              viewerColor &&
+              state.lastMove.ownerColor !== viewerColor
+            );
+
+            if (state.lastMove) {
+              if (state.lastMove.from === coord || (!hideLastMoveDest && state.lastMove.to === coord)) {
+                sq.classList.add('sq-last-move');
+              }
+            }
+            if (state.ambushSquare === coord) {
+              sq.classList.add('sq-ambush-reveal');
+            }
+            if (state.selectedBoardCoord === coord) {
+              sq.classList.add('sq-selected');
+            }
+            if (kingInCheckPos && kingInCheckPos.r === r && kingInCheckPos.c === c) {
+              sq.classList.add('sq-check');
+            }
+
+            const rawPiece = state.board[r][c];
+            const hiddenFromViewer = Boolean(rawPiece && viewerColor && isPieceInvisibleTo(rawPiece, viewerColor));
+            const piece = hiddenFromViewer ? null : rawPiece;
+
+            if (piece) {
+              const isStealthOwnerView = Boolean(piece.invisibleTurns && piece.invisibleTurns > 0);
+              content.insertAdjacentHTML(
+                'beforeend',
+                getPieceSVG(piece.color, piece.type, isStealthOwnerView ? 'piece-stealth-owner' : '')
+              );
+              if (isStealthOwnerView) {
+                sq.classList.add('sq-stealth-friendly');
+                const stealthBadge = document.createElement('span');
+                stealthBadge.className = 'absolute top-0.5 left-0.5 text-xs leading-none pointer-events-none drop-shadow';
+                stealthBadge.title = 'Invisible to opponent (cannot attack until visible)';
+                stealthBadge.textContent = '🥷';
+                content.appendChild(stealthBadge);
+              }
+              if (piece.stunnedTurns && piece.stunnedTurns > 0) {
+                sq.classList.add('sq-stunned');
+                const badge = document.createElement('span');
+                badge.className = 'absolute top-0.5 right-0.5 text-xs leading-none pointer-events-none drop-shadow';
+                badge.title = 'Stunned for 1 turn';
+                badge.textContent = '💫';
+                content.appendChild(badge);
+              }
+            }
+
+            const legalDest = state.legalMoves.find(m => m.r === r && m.c === c);
+            if (legalDest) {
+              if (legalDest.isHexPolymorph) {
+                const hexRing = document.createElement('div');
+                hexRing.className = 'legal-hex-ring';
+                content.appendChild(hexRing);
+              } else if (piece) {
+                const ring = document.createElement('div');
+                ring.className = 'legal-capture-ring';
+                content.appendChild(ring);
+              } else {
+                const dot = document.createElement('div');
+                dot.className = 'legal-dot';
+                content.appendChild(dot);
+              }
+            }
+
+            sq.onclick = () => handleBattleSquareClick(r, c);
+          }
+
+          sq.appendChild(content);
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function renderDraftPanel() {
+      const draft = getActiveDraft();
+      document.getElementById('shared-budget-label').textContent = state.sharedBudget;
+
+      const placedCount = Object.keys(draft.placements).length;
+      document.getElementById('placed-counter').textContent = `${placedCount} / 16 squares`;
+
+      const barracksEl = document.getElementById('barracks-list');
+      if (draft.barracks.length === 0) {
+        barracksEl.innerHTML = `<span class="text-xs text-slate-500 italic my-auto">All bought pieces are placed on the board! Buy more from the shop below.</span>`;
+      } else {
+        barracksEl.innerHTML = draft.barracks.map(p => {
+          const isSelected = state.selectedBarracksUid === p.uid;
+          const def = PIECE_REGISTRY[p.type];
+          return `
+            <div onclick="selectBarracksPiece('${p.uid}')"
+              class="group relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer transition ${
+                isSelected
+                  ? 'bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/40'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700'
+              }">
+              <div class="w-7 h-7 flex items-center justify-center">${getPieceSVG(draft.color, p.type)}</div>
+              <div class="text-left">
+                <div class="text-xs font-bold text-white leading-tight">${def.name}</div>
+                <div class="text-[10px] font-mono ${p.isKing ? 'text-emerald-400' : 'text-amber-400'}">
+                  ${p.isKing ? 'FREE' : p.cost + '🪙'}
+                </div>
+              </div>
+              ${!p.isKing ? `
+                <button onclick="event.stopPropagation(); refundPiece('${p.uid}')" title="Refund for +${p.cost} coins"
+                  class="ml-1 w-5 h-5 rounded bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white text-[10px] font-bold flex items-center justify-center transition">
+                  ✕
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      const shopEl = document.getElementById('shop-grid');
+      shopEl.innerHTML = draft.shop.map(item => {
+        const def = PIECE_REGISTRY[item.type];
+        const canAfford = draft.coins >= item.cost;
+        const disabled = item.sold || !canAfford;
+
+        return `
+          <button onclick="buyShopItem('${item.shopId}')" ${disabled ? 'disabled' : ''}
+            class="flex flex-col items-center justify-between p-2 rounded-xl border text-center transition ${
+              item.sold
+                ? 'bg-slate-900/40 border-slate-800 opacity-40 cursor-not-allowed'
+                : canAfford
+                  ? 'bg-slate-900/90 hover:bg-slate-700/90 border-slate-700 hover:border-amber-400/60 cursor-pointer shadow'
+                  : 'bg-slate-900/60 border-slate-800 opacity-50 cursor-not-allowed'
+            }">
+            <div class="w-9 h-9 flex items-center justify-center">${getPieceSVG(draft.color, item.type)}</div>
+            <div class="text-[11px] font-bold text-slate-200 mt-0.5 leading-tight">${def.name}</div>
+            <div class="mt-1 px-2 py-0.5 rounded text-[11px] font-mono font-bold ${
+              item.sold
+                ? 'bg-slate-800 text-slate-500'
+                : canAfford
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'bg-rose-500/15 text-rose-400'
+            }">
+              ${item.sold ? 'SOLD' : item.cost + '🪙'}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const rerollBtn = document.getElementById('reroll-btn');
+      rerollBtn.disabled = draft.coins < 1;
+      rerollBtn.classList.toggle('opacity-40', draft.coins < 1);
+
+      const kingPlaced = isKingPlaced(draft);
+      const confirmBtn = document.getElementById('confirm-draft-btn');
+      const valMsg = document.getElementById('validation-msg');
+
+      confirmBtn.disabled = !kingPlaced;
+      if (!kingPlaced) {
+        valMsg.innerHTML = `<span class="text-amber-300">⚠️ Place your free <b>King</b> on the board to lock in.</span>`;
+      } else if (draft.barracks.length > 0) {
+        valMsg.innerHTML = `<span class="text-sky-300">ℹ️ ${draft.barracks.length} unplaced piece(s) in Barracks will be left behind if you lock in now.</span>`;
+      } else {
+        valMsg.innerHTML = `<span class="text-emerald-400">✓ Army ready! (${placedCount} pieces deployed, ${draft.coins}🪙 unspent)</span>`;
+      }
+    }
+
+    function summarizeArmy(color) {
+      const counts = {};
+      let material = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && p.color === color) {
+            counts[p.type] = (counts[p.type] || 0) + 1;
+            material += PIECE_REGISTRY[p.type]?.value || 0;
+          }
+        }
+      }
+      const order = ['q', 'witch', 'r', 'cannon', 'ninja', 'j', 'b', 'n', 'p', 'k'];
+      const text = order
+        .filter(t => counts[t])
+        .map(t => `${counts[t]}× ${PIECE_REGISTRY[t].name}`)
+        .join(', ');
+      return { text: text || 'None', material };
+    }
+
+    function renderBattlePanel() {
+      const wSum = summarizeArmy('w');
+      const bSum = summarizeArmy('b');
+
+      document.getElementById('white-mat-score').textContent = `${wSum.material} pts`;
+      document.getElementById('white-army-summary').textContent = wSum.text;
+      document.getElementById('black-mat-score').textContent = `${bSum.material} pts`;
+      document.getElementById('black-army-summary').textContent = bSum.text;
+
+      const isBattleActive = state.phase === 'BATTLE';
+      document.getElementById('offer-draw-btn').disabled = !isBattleActive;
+      document.getElementById('resign-btn').disabled = !isBattleActive;
+
+      document.getElementById('move-count-badge').textContent = `${state.moveHistory.length} moves`;
+      const logEl = document.getElementById('move-history');
+      if (state.moveHistory.length === 0) {
+        logEl.innerHTML = `<div class="text-slate-500 italic">Armies deployed! White makes the first move.</div>`;
+      } else {
+        const formatLogEntry = (entry) => {
+          if (!entry) return '';
+          if (entry.isSecret && state.phase === 'BATTLE' && entry.color !== state.turn) {
+            return entry.publicNotation;
+          }
+          return entry.notation;
+        };
+
+        const rows = [];
+        for (let i = 0; i < state.moveHistory.length; i += 2) {
+          const turnNum = Math.floor(i / 2) + 1;
+          const wMove = formatLogEntry(state.moveHistory[i]);
+          const bMove = formatLogEntry(state.moveHistory[i + 1]);
+          rows.push(`
+            <div class="grid grid-cols-12 py-0.5 border-b border-slate-800/60">
+              <span class="col-span-2 text-slate-500">${turnNum}.</span>
+              <span class="col-span-5 text-white font-semibold">${wMove}</span>
+              <span class="col-span-5 text-slate-300">${bMove}</span>
+            </div>
+          `);
+        }
+        logEl.innerHTML = rows.join('');
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    }
+
+    startNewMatch();
+  </script>
+</body>
+</html>
