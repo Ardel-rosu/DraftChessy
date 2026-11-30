@@ -6,11 +6,27 @@
   <title>Draft Chess — Custom Army Tactics</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    :root {
+      --sq-light: #f8fafc;
+      --sq-dark: #334155;
+      --coord-light: #1e293b;
+      --coord-dark: #f1f5f9;
+      --board-border: #475569;
+      --accent-primary: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.35);
+      --w-fill: #ffffff;
+      --w-stroke: #090d16;
+      --w-accent: #cbd5e1;
+      --b-fill: #111827;
+      --b-stroke: #f8fafc;
+      --b-accent: #64748b;
+    }
 
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #0f172a;
+      background-color: #090d16;
       color: #f8fafc;
       user-select: none;
       -webkit-user-select: none;
@@ -36,13 +52,13 @@
       width: 100%;
       border-radius: 0.75rem;
       overflow: hidden;
-      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.75), 0 0 0 2px #334155;
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.8), 0 0 0 2.5px var(--board-border);
       transform-style: preserve-3d;
       transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.65s ease;
     }
 
     .board-grid.is-flipping {
-      box-shadow: 0 30px 60px -10px rgba(245, 158, 11, 0.35), 0 0 0 2px #f59e0b;
+      box-shadow: 0 30px 60px -10px var(--accent-glow), 0 0 0 2.5px var(--accent-primary);
     }
 
     .square-content {
@@ -55,19 +71,19 @@
       transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .sq-light { background-color: #e2e8f0; }
-    .sq-dark  { background-color: #64748b; }
+    .sq-light { background-color: var(--sq-light); }
+    .sq-dark  { background-color: var(--sq-dark); }
 
     /* Highlight States */
     .sq-deploy-zone {
-      box-shadow: inset 0 0 0 1.5px rgba(245, 158, 11, 0.55);
+      box-shadow: inset 0 0 0 1.5px rgba(245, 158, 11, 0.65);
       background-image: linear-gradient(
         135deg,
-        rgba(245, 158, 11, 0.14) 25%,
+        rgba(245, 158, 11, 0.16) 25%,
         transparent 25%,
         transparent 50%,
-        rgba(245, 158, 11, 0.14) 50%,
-        rgba(245, 158, 11, 0.14) 75%,
+        rgba(245, 158, 11, 0.16) 50%,
+        rgba(245, 158, 11, 0.16) 75%,
         transparent 75%,
         transparent
       );
@@ -75,44 +91,44 @@
     }
 
     .sq-selected {
-      background-color: rgba(250, 204, 21, 0.75) !important;
+      background-color: rgba(250, 204, 21, 0.78) !important;
       box-shadow: inset 0 0 0 3px #ca8a04;
     }
 
     .sq-last-move {
-      background-color: rgba(56, 189, 248, 0.44) !important;
+      background-color: rgba(56, 189, 248, 0.45) !important;
     }
 
     .sq-check {
-      background: radial-gradient(circle, rgba(239, 68, 68, 0.92) 18%, rgba(220, 38, 38, 0.55) 72%, transparent 100%) !important;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.94) 18%, rgba(220, 38, 38, 0.58) 72%, transparent 100%) !important;
     }
 
-    /* Stunned Piece Highlight (Jester Capture / Witch Hex) */
+    /* Stunned Piece Highlight (Jester Death-Stun / Witch Hex) */
     .sq-stunned {
-      box-shadow: inset 0 0 0 3px #a855f7, inset 0 0 18px rgba(168, 85, 247, 0.75) !important;
+      box-shadow: inset 0 0 0 3px #a855f7, inset 0 0 18px rgba(168, 85, 247, 0.78) !important;
       animation: stunPulse 1.6s infinite ease-in-out;
     }
 
-    /* Combined Check + Stunned State so Neither Visual Cue Hides the Other */
+    /* Combined Check + Stunned State */
     .sq-check.sq-stunned {
-      background: radial-gradient(circle, rgba(239, 68, 68, 0.95) 20%, rgba(168, 85, 247, 0.75) 75%, rgba(220, 38, 38, 0.6) 100%) !important;
-      box-shadow: inset 0 0 0 4px #ef4444, inset 0 0 20px rgba(168, 85, 247, 0.9) !important;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.96) 20%, rgba(168, 85, 247, 0.78) 75%, rgba(220, 38, 38, 0.65) 100%) !important;
+      box-shadow: inset 0 0 0 4px #ef4444, inset 0 0 20px rgba(168, 85, 247, 0.92) !important;
     }
 
-    /* Stealth / Invisible Ninja Styling (Owner Sees Semi-Transparent Aura) */
+    /* Stealth / Invisible Ninja Styling */
     .sq-stealth-friendly {
-      box-shadow: inset 0 0 0 2px rgba(45, 212, 191, 0.8), inset 0 0 14px rgba(45, 212, 191, 0.38);
+      box-shadow: inset 0 0 0 2px rgba(45, 212, 191, 0.85), inset 0 0 14px rgba(45, 212, 191, 0.4);
     }
 
     .piece-stealth-owner {
       opacity: 0.48;
-      filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.9)) !important;
+      filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.95)) !important;
     }
 
-    /* Ambush Reveal Flash When Opponent Bumps Into a Hidden Ninja */
+    /* Ambush Reveal Flash */
     .sq-ambush-reveal {
-      background-color: rgba(45, 212, 191, 0.55) !important;
-      box-shadow: inset 0 0 0 3px #14b8a6, inset 0 0 20px rgba(20, 184, 166, 0.85) !important;
+      background-color: rgba(45, 212, 191, 0.58) !important;
+      box-shadow: inset 0 0 0 3px #14b8a6, inset 0 0 20px rgba(20, 184, 166, 0.88) !important;
     }
 
     @keyframes stunPulse {
@@ -124,31 +140,31 @@
       width: 30%;
       height: 30%;
       border-radius: 9999px;
-      background-color: rgba(15, 23, 42, 0.38);
+      background-color: rgba(15, 23, 42, 0.42);
       pointer-events: none;
       transition: transform 0.12s ease;
     }
 
     .square:hover .legal-dot {
       transform: scale(1.22);
-      background-color: rgba(15, 23, 42, 0.58);
+      background-color: rgba(15, 23, 42, 0.65);
     }
 
     .legal-capture-ring {
       position: absolute;
       inset: 8%;
       border-radius: 9999px;
-      border: 4px solid rgba(220, 38, 38, 0.8);
+      border: 4px solid rgba(220, 38, 38, 0.85);
       pointer-events: none;
     }
 
-    /* Witch Hex Target Ring (Polymorph into Stunned Pawn) */
+    /* Witch Hex Target Ring */
     .legal-hex-ring {
       position: absolute;
       inset: 8%;
       border-radius: 9999px;
-      border: 4px dashed rgba(192, 38, 211, 0.9);
-      background-color: rgba(192, 38, 211, 0.16);
+      border: 4px dashed rgba(192, 38, 211, 0.92);
+      background-color: rgba(192, 38, 211, 0.18);
       pointer-events: none;
     }
 
@@ -156,8 +172,12 @@
       width: 82%;
       height: 82%;
       transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4));
       pointer-events: none;
+    }
+
+    .theme-cyber .piece-svg {
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));
     }
 
     .square:hover .piece-svg {
@@ -187,27 +207,27 @@
       max-width: 220px;
       border-radius: 0.65rem;
       overflow: hidden;
-      border: 2px solid #475569;
+      border: 2px solid var(--board-border);
       box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.65);
     }
 
     .mini-sq-move {
-      background-color: rgba(34, 197, 94, 0.82) !important;
+      background-color: rgba(34, 197, 94, 0.84) !important;
       box-shadow: inset 0 0 0 1.5px rgba(21, 128, 61, 0.85);
     }
 
     .mini-sq-attack {
-      background-color: rgba(239, 68, 68, 0.85) !important;
+      background-color: rgba(239, 68, 68, 0.86) !important;
       box-shadow: inset 0 0 0 1.5px rgba(185, 28, 28, 0.9);
     }
 
     .mini-sq-both {
-      background-color: rgba(168, 85, 247, 0.85) !important;
+      background-color: rgba(168, 85, 247, 0.86) !important;
       box-shadow: inset 0 0 0 1.5px rgba(107, 33, 168, 0.9);
     }
 
     .mini-sq-center {
-      background-color: rgba(250, 204, 21, 0.38) !important;
+      background-color: rgba(250, 204, 21, 0.42) !important;
       box-shadow: inset 0 0 0 2px #eab308;
     }
 
@@ -219,7 +239,182 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Header -->
+  <!-- ======================================================================= -->
+  <!-- MAIN MENU SCREEN                                                        -->
+  <!-- ======================================================================= -->
+  <div id="main-menu-screen" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="max-w-lg w-full bg-slate-900/95 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div class="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none"></div>
+
+      <!-- Title & Emblem -->
+      <div class="text-center relative z-10 mb-7">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400/25 to-purple-500/20 border border-amber-400/40 flex items-center justify-center text-4xl mx-auto mb-3 shadow-lg">
+          ♞
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">DRAFT CHESS</h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1.5 font-medium">
+          Custom Army Tactics • 20–70 Coin Economy • 24-Slot Armory
+        </p>
+
+        <!-- Active Pool & Theme Summary Pills -->
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+          <span id="menu-pool-badge" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-semibold text-amber-300">
+            ⚔️ Armory: All 10 Pieces
+          </span>
+          <span id="menu-theme-badge" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-semibold text-sky-300">
+            🎨 Theme: Classic Black &amp; White
+          </span>
+        </div>
+      </div>
+
+      <!-- Primary Menu Actions -->
+      <div class="space-y-3 relative z-10">
+        <!-- PLAY BUTTON (Expands Local 2P vs Bot Modes) -->
+        <div class="rounded-2xl bg-slate-800/80 border border-slate-700 overflow-hidden transition">
+          <button onclick="togglePlayModes()" id="menu-play-btn" class="w-full px-5 py-4 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-base tracking-wide flex items-center justify-between transition shadow-lg">
+            <span class="flex items-center gap-3">
+              <span class="text-xl">⚔️</span>
+              <span>PLAY MATCH</span>
+            </span>
+            <span id="play-chevron" class="text-sm font-extrabold transition-transform duration-200">▼</span>
+          </button>
+
+          <!-- Expanded Mode Selection -->
+          <div id="play-modes-drawer" class="p-4 space-y-3 bg-slate-900/90 border-t border-slate-800">
+            <!-- Option 1: Local 2 Players -->
+            <button onclick="launchGame('LOCAL')" class="w-full p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700/90 border border-slate-700 hover:border-amber-400/60 flex items-center justify-between text-left transition group">
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg">👥</span>
+                <div>
+                  <div class="font-bold text-sm text-white group-hover:text-amber-300 transition">Local 2 Players</div>
+                  <div class="text-xs text-slate-400">Pass &amp; play on one device with 180° board flips</div>
+                </div>
+              </div>
+              <span class="text-xs font-bold text-amber-400">Start →</span>
+            </button>
+
+            <!-- Option 2: vs. Bot (Easy / Medium / Hard) -->
+            <div class="p-3.5 rounded-xl bg-slate-800/90 border border-slate-700">
+              <div class="flex items-center gap-3 mb-3">
+                <span class="w-10 h-10 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-lg">🤖</span>
+                <div>
+                  <div class="font-bold text-sm text-white">Play vs. Bot</div>
+                  <div class="text-xs text-slate-400">You play White (bottom); Bot drafts &amp; commands Black</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="launchGame('BOT', 'easy')" class="py-2.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs transition flex flex-col items-center gap-0.5">
+                  <span>🌱 Easy</span>
+                  <span class="text-[10px] font-normal text-emerald-400/80">Casual</span>
+                </button>
+                <button onclick="launchGame('BOT', 'medium')" class="py-2.5 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-extrabold text-xs transition flex flex-col items-center gap-0.5">
+                  <span>⚡ Medium</span>
+                  <span class="text-[10px] font-normal text-amber-400/80">Tactical</span>
+                </button>
+                <button onclick="launchGame('BOT', 'hard')" class="py-2.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-extrabold text-xs transition flex flex-col items-center gap-0.5">
+                  <span>🔥 Hard</span>
+                  <span class="text-[10px] font-normal text-rose-400/80">Ruthless</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OPTIONS & SETTINGS ROW -->
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="openOptionsModal()" class="p-4 rounded-2xl bg-slate-800/85 hover:bg-slate-800 border border-slate-700 hover:border-amber-400/50 flex flex-col items-center justify-center gap-1.5 transition">
+            <span class="text-2xl">🧩</span>
+            <span class="font-bold text-sm text-white">Options</span>
+            <span class="text-[11px] text-slate-400">Shop Piece Pool</span>
+          </button>
+
+          <button onclick="openSettingsModal()" class="p-4 rounded-2xl bg-slate-800/85 hover:bg-slate-800 border border-slate-700 hover:border-sky-400/50 flex flex-col items-center justify-center gap-1.5 transition">
+            <span class="text-2xl">🎨</span>
+            <span class="font-bold text-sm text-white">Settings</span>
+            <span class="text-[11px] text-slate-400">Board &amp; Piece Themes</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500">
+        💡 Tip: Press &amp; hold any piece during Draft or Battle to open its 5×5 move &amp; ability diagram.
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- OPTIONS MODAL (ARMORY PIECE POOL FILTER)                                -->
+  <!-- ======================================================================= -->
+  <div id="options-modal" onclick="if (event.target === this) closeOptionsModal()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 max-w-lg w-full shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+            <span>🧩</span> Armory Piece Pool Options
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Choose which pieces can appear in the 24-Slot Armory Shop.</p>
+        </div>
+        <button onclick="closeOptionsModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white font-bold text-sm flex items-center justify-center transition">✕</button>
+      </div>
+
+      <!-- Quick Preset Buttons -->
+      <div class="flex flex-wrap items-center gap-2 my-3">
+        <button onclick="applyPiecePoolPreset('all')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 transition">
+          ✨ All 10 Pieces
+        </button>
+        <button onclick="applyPiecePoolPreset('classic')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-xs font-bold text-sky-300 transition">
+          ♟️ Classic Chess Only
+        </button>
+        <button onclick="applyPiecePoolPreset('custom')" class="px-3 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-xs font-bold text-purple-300 transition">
+          🔮 Custom Chaos
+        </button>
+      </div>
+
+      <div id="options-warning" class="hidden mb-2 px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-300">
+        ⚠️ At least 1 piece type must remain enabled for the Armory Shop!
+      </div>
+
+      <!-- Toggleable Piece Grid -->
+      <div id="options-piece-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-1 flex-1"></div>
+
+      <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+        <span id="options-count-label" class="text-xs font-mono text-slate-400">10 / 10 pieces enabled</span>
+        <button onclick="closeOptionsModal()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition">
+          Save &amp; Done ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- SETTINGS MODAL (BOARD & PIECE THEMES)                                   -->
+  <!-- ======================================================================= -->
+  <div id="settings-modal" onclick="if (event.target === this) closeSettingsModal()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 max-w-lg w-full shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+            <span>🎨</span> Board &amp; Piece Themes
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Customize your chessboard colors and piece aesthetics.</p>
+        </div>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white font-bold text-sm flex items-center justify-center transition">✕</button>
+      </div>
+
+      <div id="theme-cards-grid" class="grid grid-cols-1 gap-2.5 my-4 max-h-[60vh] overflow-y-auto pr-1"></div>
+
+      <div class="pt-3 border-t border-slate-800 flex justify-end">
+        <button onclick="closeSettingsModal()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs transition">
+          Apply Theme ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER (GAME VIEW)                                                  -->
+  <!-- ======================================================================= -->
   <header class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 sticky top-0 z-30 backdrop-blur">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -229,8 +424,8 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-extrabold text-lg tracking-tight text-white leading-none">DRAFT CHESS</h1>
+            <span id="header-mode-badge" class="px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/40 text-[10px] font-mono font-bold text-purple-300">Local 2P</span>
             <span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300">20–70 Coins</span>
-            <span class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-[10px] font-mono font-bold text-sky-300">24-Slot Armory</span>
           </div>
           <p class="text-xs text-slate-400 mt-1">Build your army • Deploy on 2 ranks • Outsmart</p>
         </div>
@@ -247,11 +442,17 @@
 
       <!-- Actions -->
       <div class="flex items-center gap-2">
+        <button onclick="openSettingsModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition" title="Board Themes">
+          🎨
+        </button>
         <button onclick="toggleBoardFlip()" id="flip-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
           ⇅ Flip View
         </button>
-        <button onclick="startNewMatch()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-xs font-semibold text-rose-300 transition">
-          ↻ New Match
+        <button onclick="startNewMatch()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+          ↻ Rematch
+        </button>
+        <button onclick="returnToMainMenu()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition">
+          ⌂ Menu
         </button>
       </div>
     </div>
@@ -263,18 +464,23 @@
     <!-- Left / Center: Chessboard & Status Banner -->
     <div class="lg:col-span-7 flex flex-col items-center gap-4">
       <!-- Dynamic Match Status Bar -->
-      <div id="status-banner" class="w-full max-w-[560px] bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3 flex items-center justify-between shadow-lg">
-        <div class="flex items-center gap-3">
-          <span id="turn-indicator" class="w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20"></span>
-          <div>
+      <div id="status-banner" class="w-full max-w-[560px] bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3 flex items-center justify-between shadow-lg gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="turn-indicator" class="w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20 shrink-0"></span>
+          <div class="min-w-0">
             <div id="status-title" class="font-bold text-sm sm:text-base text-white">White's Deployment Phase</div>
             <div id="status-subtitle" class="text-xs text-slate-400">Buy pieces &amp; deploy strictly on Ranks 1–2 (2 rows max).</div>
           </div>
         </div>
-        <div id="budget-badge" class="flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 rounded-lg">
+        <div id="budget-badge" class="flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 rounded-lg shrink-0">
           <span class="text-amber-400 text-sm">🪙</span>
           <span id="coins-remaining" class="font-mono font-bold text-amber-300 text-base">45</span>
           <span id="coins-total" class="font-mono text-xs text-amber-500/80">/ 45</span>
+        </div>
+        <!-- Live Jester Mimic Stance Pill (Shown in Battle if Jesters are active or selected) -->
+        <div id="jester-mimic-badge" class="hidden items-center gap-1.5 bg-purple-500/15 border border-purple-500/40 px-2.5 py-1.5 rounded-lg shrink-0">
+          <span class="text-purple-300 text-xs">🃏</span>
+          <span id="jester-mimic-label" class="font-mono font-bold text-purple-200 text-xs">Mimic: King</span>
         </div>
       </div>
 
@@ -318,9 +524,7 @@
             </span>
           </div>
 
-          <div id="barracks-list" class="flex flex-wrap gap-2 min-h-[60px] p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-            <!-- Populated by JS -->
-          </div>
+          <div id="barracks-list" class="flex flex-wrap gap-2 min-h-[60px] p-2.5 rounded-lg bg-slate-900/80 border border-slate-800"></div>
         </div>
 
         <!-- Randomized Shop (24 Items) -->
@@ -329,7 +533,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-bold text-sm uppercase tracking-wider text-amber-400">24-Slot Armory</h2>
-                <span class="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono text-amber-300">20–70 Coins</span>
+                <span id="shop-pool-pill" class="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono text-amber-300">All 10 Types</span>
               </div>
               <p class="text-xs text-slate-400 mt-0.5">Shared budget (<span id="shared-budget-label" class="text-amber-300 font-mono">45</span> coins) • Hold a card to preview moves.</p>
             </div>
@@ -338,15 +542,11 @@
             </button>
           </div>
 
-          <!-- Fixed Price & Piece Legend (All 11 Pieces — Tap or Hold to Inspect) -->
-          <div id="price-legend-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mb-3 text-center text-[10px] bg-slate-900/70 p-2 rounded-lg border border-slate-800">
-            <!-- Populated by JS -->
-          </div>
+          <!-- Enabled Piece Price Legend -->
+          <div id="price-legend-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mb-3 text-center text-[10px] bg-slate-900/70 p-2 rounded-lg border border-slate-800"></div>
 
-          <!-- 24 Random Shop Slots (3x8 on Mobile, 4x6 on Desktop) -->
-          <div id="shop-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[340px] overflow-y-auto pr-1">
-            <!-- Populated by JS -->
-          </div>
+          <!-- 24 Random Shop Slots -->
+          <div id="shop-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[340px] overflow-y-auto pr-1"></div>
         </div>
 
         <!-- Ready / Lock-in Footer -->
@@ -394,7 +594,7 @@
             </div>
             <div class="bg-slate-900/90 border border-slate-700/80 rounded-lg p-3">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <span id="black-army-label" class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 inline-block"></span> Black Army
                 </span>
                 <span id="black-mat-score" class="font-mono text-xs text-amber-400">0 pts</span>
@@ -422,7 +622,6 @@
   <!-- PRESS-AND-HOLD PIECE INSPECTOR MODAL (WITH 5x5 MINI-CHESSBOARD) -->
   <div id="piece-inspector-modal" onclick="if (event.target === this) closePieceInspector()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-md w-full shadow-2xl relative">
-      <!-- Header -->
       <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-800">
         <div class="flex items-center gap-3">
           <div id="inspector-piece-icon" class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center p-1"></div>
@@ -443,11 +642,15 @@
         </button>
       </div>
 
-      <!-- 5x5 Mini-Chessboard Pattern Diagram -->
+      <!-- Live Jester Stance Banner (Shown when inspecting a Jester during Battle) -->
+      <div id="inspector-jester-live" class="hidden mt-3 px-3 py-2 rounded-xl bg-purple-500/15 border border-purple-500/40 text-xs text-purple-200 flex items-center justify-between">
+        <span class="font-bold">🃏 Active Mimic Stance:</span>
+        <span id="inspector-jester-stance" class="font-mono font-extrabold text-amber-300">King-Step (Default)</span>
+      </div>
+
       <div class="my-4 flex flex-col items-center">
         <div id="inspector-mini-board" class="mini-board-grid"></div>
 
-        <!-- Color Legend -->
         <div class="flex flex-wrap items-center justify-center gap-3 mt-3 text-[11px] font-semibold text-slate-300">
           <span class="flex items-center gap-1.5">
             <span class="w-3 h-3 rounded-sm bg-green-500 inline-block border border-green-700"></span> Move Only
@@ -462,12 +665,9 @@
         <p id="inspector-diagram-note" class="hidden mt-1.5 text-[11px] text-amber-300/90 text-center italic"></p>
       </div>
 
-      <!-- Plain-English Bullet Rules -->
       <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
         <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Abilities &amp; Rules</div>
-        <ul id="inspector-rules-list" class="space-y-1.5 text-xs text-slate-200 leading-relaxed list-disc pl-4">
-          <!-- Populated dynamically -->
-        </ul>
+        <ul id="inspector-rules-list" class="space-y-1.5 text-xs text-slate-200 leading-relaxed list-disc pl-4"></ul>
       </div>
 
       <button onclick="closePieceInspector()" class="mt-4 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
@@ -530,14 +730,12 @@
     </div>
   </div>
 
-  <!-- SPLIT PROMOTION MODAL (PAWN vs FARMER) -->
+  <!-- SPLIT PROMOTION MODAL (PAWN vs FARMER vs MIMICKING JESTER) -->
   <div id="promotion-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-md w-full text-center shadow-2xl">
       <h3 id="promotion-title" class="font-extrabold text-base text-white mb-1">Promote Piece!</h3>
       <p id="promotion-subtitle" class="text-xs text-slate-400 mb-4">Choose a promotion class:</p>
-      <div id="promotion-choices" class="grid grid-cols-3 gap-2">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="promotion-choices" class="grid grid-cols-3 gap-2"></div>
     </div>
   </div>
 
@@ -547,12 +745,17 @@
       <div id="gameover-icon" class="text-5xl mb-3">🏆</div>
       <h2 id="gameover-title" class="text-2xl font-extrabold text-white mb-1">Checkmate!</h2>
       <p id="gameover-subtitle" class="text-sm text-slate-300 mb-6">White wins the battle!</p>
-      <div class="flex gap-2">
-        <button onclick="document.getElementById('gameover-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
-          Inspect Board
-        </button>
-        <button onclick="startNewMatch()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-extrabold text-slate-950 transition">
-          Play Again ↻
+      <div class="flex flex-col gap-2">
+        <div class="flex gap-2">
+          <button onclick="document.getElementById('gameover-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+            Inspect Board
+          </button>
+          <button onclick="startNewMatch()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-extrabold text-slate-950 transition">
+            Play Again ↻
+          </button>
+        </div>
+        <button onclick="returnToMainMenu()" class="w-full py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-xs font-semibold text-slate-400 hover:text-white border border-slate-700/70 transition">
+          Return to Main Menu
         </button>
       </div>
     </div>
@@ -560,12 +763,181 @@
 
   <script>
     // =========================================================================
-    // 1. ECONOMY CONSTANTS & EXTENSIBLE 10-PIECE REGISTRY
+    // 1. THEMES, OPTIONS & PIECE REGISTRY
     // =========================================================================
     const SHOP_SIZE = 24;
     const MIN_BUDGET = 20;
     const MAX_BUDGET = 70;
     const MAX_ARMY_PIECES = 16;
+
+    const BOARD_THEMES = {
+      classic: {
+        id: 'classic',
+        name: 'Classic Black & White',
+        desc: 'Crisp tournament monochrome squares with pure black & white pieces.',
+        sqLight: '#f8fafc',
+        sqDark: '#334155',
+        coordLight: '#1e293b',
+        coordDark: '#f1f5f9',
+        border: '#475569',
+        accent: '#f59e0b',
+        glow: 'rgba(245, 158, 11, 0.35)',
+        wFill: '#ffffff',
+        wStroke: '#090d16',
+        wAccent: '#cbd5e1',
+        bFill: '#111827',
+        bStroke: '#f8fafc',
+        bAccent: '#64748b',
+        isCyber: false
+      },
+      emerald: {
+        id: 'emerald',
+        name: 'Emerald Tournament',
+        desc: 'Classic championship forest green & warm cream squares.',
+        sqLight: '#eeeed2',
+        sqDark: '#769656',
+        coordLight: '#4b6434',
+        coordDark: '#eeeed2',
+        border: '#5a7640',
+        accent: '#10b981',
+        glow: 'rgba(16, 185, 129, 0.35)',
+        wFill: '#fffbeb',
+        wStroke: '#1c1917',
+        wAccent: '#d6d3d1',
+        bFill: '#1e293b',
+        bStroke: '#fef3c7',
+        bAccent: '#64748b',
+        isCyber: false
+      },
+      walnut: {
+        id: 'walnut',
+        name: 'Royal Walnut',
+        desc: 'Handcrafted warm walnut wood & ivory squares with gold highlights.',
+        sqLight: '#f0d9b5',
+        sqDark: '#b58863',
+        coordLight: '#7c5334',
+        coordDark: '#f0d9b5',
+        border: '#8c6239',
+        accent: '#d97706',
+        glow: 'rgba(217, 119, 6, 0.38)',
+        wFill: '#fffdf7',
+        wStroke: '#291d12',
+        wAccent: '#e7d5be',
+        bFill: '#291d12',
+        bStroke: '#f5e6d3',
+        bAccent: '#8c6239',
+        isCyber: false
+      },
+      cyber: {
+        id: 'cyber',
+        name: 'Neon Cyber',
+        desc: 'Midnight indigo & cyber slate board with electric cyan & magenta pieces.',
+        sqLight: '#312e81',
+        sqDark: '#111827',
+        coordLight: '#a5b4fc',
+        coordDark: '#38bdf8',
+        border: '#38bdf8',
+        accent: '#22d3ee',
+        glow: 'rgba(34, 211, 238, 0.45)',
+        wFill: '#e0f2fe',
+        wStroke: '#0284c7',
+        wAccent: '#38bdf8',
+        bFill: '#1e1b4b',
+        bStroke: '#f472b6',
+        bAccent: '#e879f9',
+        isCyber: true
+      },
+      crimson: {
+        id: 'crimson',
+        name: 'Crimson Obsidian',
+        desc: 'Ash silver & deep blood-crimson squares with obsidian pieces.',
+        sqLight: '#e2e8f0',
+        sqDark: '#881337',
+        coordLight: '#881337',
+        coordDark: '#fecdd3',
+        border: '#be123c',
+        accent: '#fb7185',
+        glow: 'rgba(244, 63, 94, 0.4)',
+        wFill: '#ffffff',
+        wStroke: '#18181b',
+        wAccent: '#fda4af',
+        bFill: '#18181b',
+        bStroke: '#fda4af',
+        bAccent: '#e11d48',
+        isCyber: false
+      }
+    };
+
+    const DRAFTABLE_IDS = ['p', 'farmer', 'n', 'b', 'cannon', 'r', 'ninja', 'witch', 'j', 'q'];
+    const CLASSIC_IDS = ['p', 'n', 'b', 'r', 'q'];
+    const CUSTOM_CHAOS_IDS = ['p', 'farmer', 'cannon', 'ninja', 'witch', 'j'];
+
+    // User Preferences (Persisted in localStorage)
+    let userPrefs = {
+      themeId: 'classic',
+      enabledShopPieces: [...DRAFTABLE_IDS]
+    };
+
+    function loadPreferences() {
+      try {
+        const savedTheme = localStorage.getItem('draftChess_theme');
+        if (savedTheme && BOARD_THEMES[savedTheme]) {
+          userPrefs.themeId = savedTheme;
+        }
+        const savedPool = localStorage.getItem('draftChess_shopPool');
+        if (savedPool) {
+          const parsed = JSON.parse(savedPool);
+          if (Array.isArray(parsed)) {
+            const valid = parsed.filter(id => DRAFTABLE_IDS.includes(id));
+            if (valid.length >= 1) {
+              userPrefs.enabledShopPieces = valid;
+            }
+          }
+        }
+      } catch (err) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function savePreferences() {
+      try {
+        localStorage.setItem('draftChess_theme', userPrefs.themeId);
+        localStorage.setItem('draftChess_shopPool', JSON.stringify(userPrefs.enabledShopPieces));
+      } catch (err) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function applyTheme(themeId) {
+      const theme = BOARD_THEMES[themeId] || BOARD_THEMES.classic;
+      userPrefs.themeId = theme.id;
+      savePreferences();
+
+      const root = document.documentElement;
+      root.style.setProperty('--sq-light', theme.sqLight);
+      root.style.setProperty('--sq-dark', theme.sqDark);
+      root.style.setProperty('--coord-light', theme.coordLight);
+      root.style.setProperty('--coord-dark', theme.coordDark);
+      root.style.setProperty('--board-border', theme.border);
+      root.style.setProperty('--accent-primary', theme.accent);
+      root.style.setProperty('--accent-glow', theme.glow);
+      root.style.setProperty('--w-fill', theme.wFill);
+      root.style.setProperty('--w-stroke', theme.wStroke);
+      root.style.setProperty('--w-accent', theme.wAccent);
+      root.style.setProperty('--b-fill', theme.bFill);
+      root.style.setProperty('--b-stroke', theme.bStroke);
+      root.style.setProperty('--b-accent', theme.bAccent);
+
+      document.body.classList.toggle('theme-cyber', Boolean(theme.isCyber));
+      updateMenuBadges();
+
+      if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+        renderSettingsModal();
+      }
+      if (state && state.board) {
+        renderAll();
+      }
+    }
 
     function isPieceInvisibleTo(piece, viewerColor) {
       return Boolean(piece && piece.invisibleTurns && piece.invisibleTurns > 0 && piece.color !== viewerColor);
@@ -600,10 +972,6 @@
       return moves;
     }
 
-    /**
-     * Non-capturing orthogonal & diagonal slide across all 8 Queen directions
-     * (used by the Ninja while invisible to slip through open lines without attacking).
-     */
     function nonCapturingSlideMoves(board, r, c, dirs, viewerColor = null) {
       const moves = [];
       for (const [dr, dc] of dirs) {
@@ -668,16 +1036,9 @@
       return attacks;
     }
 
-    const ORTHO_DIRS = [
-      [-1, 0], [1, 0], [0, -1], [0, 1]
-    ];
-    const DIAG_DIRS = [
-      [-1, -1], [-1, 1], [1, -1], [1, 1]
-    ];
-    const QUEEN_ALL_DIRS = [
-      ...DIAG_DIRS,
-      ...ORTHO_DIRS
-    ];
+    const ORTHO_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    const DIAG_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    const QUEEN_ALL_DIRS = [...DIAG_DIRS, ...ORTHO_DIRS];
     const KNIGHT_JUMP_OFFSETS = [
       [-2, -1], [-2, 1], [-1, -2], [-1, 2],
       [1, -2],  [1, 2],  [2, -1],  [2, 1]
@@ -687,6 +1048,140 @@
       [0, -1],           [0, 1],
       [1, -1],  [1, 0],  [1, 1]
     ];
+
+    /**
+     * Helper to resolve the effective mimicked piece type for a Jester of `color`.
+     * Uses `lastMovedMap[opponentColor]`. Falls back to `'k'` (1-square King-step)
+     * if the opponent has not moved yet or if `'j'` was passed.
+     */
+    function getJesterMimicType(color, lastMovedMap = null) {
+      const map = lastMovedMap || (state && state.lastMovedPieceByColor) || { w: null, b: null };
+      const oppColor = color === 'w' ? 'b' : 'w';
+      const lastType = map[oppColor];
+      if (!lastType || lastType === 'j' || !PIECE_REGISTRY[lastType]) {
+        return 'k';
+      }
+      return lastType;
+    }
+
+    /**
+     * Generates movement & capture squares for a Jester mimicking `mimicType`.
+     * Strictly copies ONLY movement & capture geometry (never passive abilities:
+     * e.g., Witch's 8-ring attacks become direct captures rather than hexes,
+     * Ninja's captures never grant stealth, and Pawn/Farmer promotions still trigger
+     * on reaching the final rank).
+     */
+    function getMimickedPseudoMoves(board, r, c, piece, mimicType, viewerColor = null) {
+      const color = piece.color;
+      switch (mimicType) {
+        case 'p':
+          return PIECE_REGISTRY.p.getPseudoMoves(board, r, c, piece, viewerColor);
+        case 'farmer':
+          return PIECE_REGISTRY.farmer.getPseudoMoves(board, r, c, piece, viewerColor);
+        case 'n':
+          return stepMoves(board, r, c, color, KNIGHT_JUMP_OFFSETS, viewerColor);
+        case 'b':
+          return slideMoves(board, r, c, color, DIAG_DIRS, viewerColor);
+        case 'r':
+          return slideMoves(board, r, c, color, ORTHO_DIRS, viewerColor);
+        case 'q':
+          return slideMoves(board, r, c, color, QUEEN_ALL_DIRS, viewerColor);
+        case 'cannon': {
+          // 1-square King-ring move onto empty squares + orthogonal screen-jump capture
+          const moves = [];
+          for (const [dr, dc] of KING_RING_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !getPerceivedPiece(board, nr, nc, viewerColor)) {
+              moves.push({ r: nr, c: nc });
+            }
+          }
+          return moves.concat(getCannonScreenAttacks(board, r, c, color, viewerColor));
+        }
+        case 'ninja': {
+          // 1-square orthogonal move/capture + 1–2 square diagonal slide move/capture (no stealth)
+          const moves = stepMoves(board, r, c, color, ORTHO_DIRS, viewerColor);
+          for (const [dr, dc] of DIAG_DIRS) {
+            for (let step = 1; step <= 2; step++) {
+              const nr = r + dr * step;
+              const nc = c + dc * step;
+              if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (!target) {
+                moves.push({ r: nr, c: nc });
+              } else {
+                if (target.color !== color) {
+                  moves.push({ r: nr, c: nc });
+                }
+                break;
+              }
+            }
+          }
+          return moves;
+        }
+        case 'witch': {
+          // Knight-jump onto empty squares + direct capture on the 8 adjacent King-ring squares (no hex polymorph)
+          const moves = [];
+          for (const [dr, dc] of KNIGHT_JUMP_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !getPerceivedPiece(board, nr, nc, viewerColor)) {
+              moves.push({ r: nr, c: nc });
+            }
+          }
+          for (const [dr, dc] of KING_RING_OFFSETS) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (target && target.color !== color) {
+                moves.push({ r: nr, c: nc });
+              }
+            }
+          }
+          return moves;
+        }
+        case 'k':
+        default:
+          return stepMoves(board, r, c, color, KING_RING_OFFSETS, viewerColor);
+      }
+    }
+
+    function getMimickedAttackSquares(board, r, c, piece, mimicType, viewerColor = null) {
+      const color = piece.color;
+      switch (mimicType) {
+        case 'p':
+          return PIECE_REGISTRY.p.getAttackSquares(board, r, c, piece);
+        case 'farmer':
+          return PIECE_REGISTRY.farmer.getAttackSquares(board, r, c, piece);
+        case 'cannon':
+          return getCannonScreenAttacks(board, r, c, color, viewerColor);
+        case 'witch':
+          return stepMoves(board, r, c, color, KING_RING_OFFSETS, viewerColor);
+        case 'ninja': {
+          const attacks = stepMoves(board, r, c, color, ORTHO_DIRS, viewerColor);
+          for (const [dr, dc] of DIAG_DIRS) {
+            for (let step = 1; step <= 2; step++) {
+              const nr = r + dr * step;
+              const nc = c + dc * step;
+              if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
+              const target = getPerceivedPiece(board, nr, nc, viewerColor);
+              if (!target) {
+                attacks.push({ r: nr, c: nc });
+              } else {
+                if (target.color !== color) {
+                  attacks.push({ r: nr, c: nc });
+                }
+                break;
+              }
+            }
+          }
+          return attacks;
+        }
+        default:
+          return getMimickedPseudoMoves(board, r, c, piece, mimicType, viewerColor);
+      }
+    }
 
     const PIECE_REGISTRY = {
       k: {
@@ -727,7 +1222,7 @@
         rules: [
           'Move Only (Green): Moves 1 square straight forward onto an empty square (or 2 squares forward on its very first move).',
           'Attack Only (Red): Attacks and captures 1 square diagonally forward-left or forward-right.',
-          'Royal Promotion: Reaching the final rank promotes ONLY into a Queen, Witch, or Knight.'
+          'Royal Promotion: Reaching the final rank promotes into a Queen, Witch, or Knight.'
         ],
         diagramNote: '5×5 preview shows upward forward movement (1–2 tiles) and diagonal forward captures.',
         getMiniDiagram() {
@@ -787,7 +1282,7 @@
           'Move & Attack (Purple): Moves AND captures 1 square straight forward.',
           'Move Only (Green): Surges 2 squares straight forward ONLY on its first move (when unblocked), OR retreats 1 square straight backward onto an empty square.',
           'Attack Only (Red): Attacks and captures 1 square diagonally forward-left and forward-right.',
-          'Tactical Promotion: Reaching the final rank promotes ONLY into a Ninja, Rook, Cannon, Bishop, or Jester.'
+          'Tactical Promotion: Reaching the final rank promotes into a Ninja, Rook, Cannon, Bishop, or Jester.'
         ],
         diagramNote: 'Advances & captures straight ahead (purple), surges 2 tiles on first move or retreats 1 tile (green), and strikes diagonally forward (red).',
         getMiniDiagram() {
@@ -803,13 +1298,11 @@
           const dir = piece.color === 'w' ? -1 : 1;
           const promoRow = piece.color === 'w' ? 0 : 7;
 
-          // 1. Forward 1 square: Move AND Capture (Purple)
           const r1 = r + dir;
           if (r1 >= 0 && r1 < 8) {
             const frontTarget = getPerceivedPiece(board, r1, c, viewerColor);
             if (!frontTarget) {
               moves.push({ r: r1, c, isPromotion: r1 === promoRow });
-              // 2. Forward 2 squares: Move ONLY on first move (Green)
               const r2 = r + dir * 2;
               if (!piece.hasMoved && r2 >= 0 && r2 < 8 && !getPerceivedPiece(board, r2, c, viewerColor)) {
                 moves.push({ r: r2, c });
@@ -818,7 +1311,6 @@
               moves.push({ r: r1, c, isPromotion: r1 === promoRow });
             }
 
-            // 3. Forward-left & forward-right diagonals: Capture ONLY (Red)
             for (const dc of [-1, 1]) {
               const nc = c + dc;
               if (nc >= 0 && nc < 8) {
@@ -830,7 +1322,6 @@
             }
           }
 
-          // 4. Backward 1 square: Move ONLY onto empty square (Green)
           const rBack = r - dir;
           if (rBack >= 0 && rBack < 8 && !getPerceivedPiece(board, rBack, c, viewerColor)) {
             moves.push({ r: rBack, c });
@@ -898,55 +1389,6 @@
           return slideMoves(board, r, c, piece.color, DIAG_DIRS, viewerColor);
         }
       },
-      j: {
-        id: 'j',
-        name: 'Jester',
-        tag: 'Trickster',
-        cost: 5,
-        value: 3.5,
-        shopWeight: 3,
-        stunOnCapture: true,
-        rules: [
-          'Move Only (Green): Slides 1 or 2 squares orthogonally onto empty squares (blocked if the 1st tile is occupied).',
-          'Attack Only (Red): Captures exclusively on the 4 adjacent diagonal squares.',
-          'Last Laugh Stun: Whenever an enemy piece captures the Jester (including a King), that attacker is stunned (💫) for 1 full turn and cannot move or attack.'
-        ],
-        diagramNote: 'Slides 1–2 orthogonally to reposition; strikes diagonally to bait captures!',
-        getMiniDiagram() {
-          return {
-            move: ['1,2', '0,2', '3,2', '4,2', '2,1', '2,0', '2,3', '2,4'],
-            attack: ['1,1', '1,3', '3,1', '3,3'],
-            both: [],
-            blocker: null
-          };
-        },
-        getPseudoMoves(board, r, c, piece, viewerColor = null) {
-          const moves = [];
-          for (const [dr, dc] of ORTHO_DIRS) {
-            for (let step = 1; step <= 2; step++) {
-              const nr = r + dr * step;
-              const nc = c + dc * step;
-              if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
-              if (getPerceivedPiece(board, nr, nc, viewerColor)) break;
-              moves.push({ r: nr, c: nc });
-            }
-          }
-          for (const [dr, dc] of DIAG_DIRS) {
-            const nr = r + dr;
-            const nc = c + dc;
-            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-              const target = getPerceivedPiece(board, nr, nc, viewerColor);
-              if (target && target.color !== piece.color) {
-                moves.push({ r: nr, c: nc });
-              }
-            }
-          }
-          return moves;
-        },
-        getAttackSquares(board, r, c, piece, viewerColor = null) {
-          return stepMoves(board, r, c, piece.color, DIAG_DIRS, viewerColor);
-        }
-      },
       cannon: {
         id: 'cannon',
         name: 'Cannon',
@@ -955,13 +1397,13 @@
         value: 4,
         shopWeight: 2.5,
         rules: [
-          'Move Only (Green): Steps 1 square orthogonally (up, down, left, or right) onto empty squares.',
+          'Move Only (Green): Steps 1 square in any direction (8 King-ring squares) onto empty squares.',
           'Screen-Jump Attack (Red): Fires along ranks or files—it CANNOT capture directly, and can ONLY capture the first enemy piece behind strictly 1 intervening "screen" piece.'
         ],
-        diagramNote: 'Example above shows a screen Pawn at north: Cannon fires over it to strike the red square behind!',
+        diagramNote: 'Steps 1 tile in any direction (green); jumps over 1 screen piece orthogonally to hit the red square behind!',
         getMiniDiagram() {
           return {
-            move: ['2,1', '2,3', '3,2'],
+            move: ['1,1', '1,3', '2,1', '2,3', '3,1', '3,2', '3,3'],
             attack: ['0,2'],
             both: [],
             blocker: { coord: '1,2', type: 'p' }
@@ -969,7 +1411,7 @@
         },
         getPseudoMoves(board, r, c, piece, viewerColor = null) {
           const moves = [];
-          for (const [dr, dc] of ORTHO_DIRS) {
+          for (const [dr, dc] of KING_RING_OFFSETS) {
             const nr = r + dr;
             const nc = c + dc;
             if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !getPerceivedPiece(board, nr, nc, viewerColor)) {
@@ -1034,13 +1476,11 @@
         },
         getPseudoMoves(board, r, c, piece, viewerColor = null) {
           const isInvisible = Boolean(piece.invisibleTurns && piece.invisibleTurns > 0);
-
           if (isInvisible) {
             return nonCapturingSlideMoves(board, r, c, QUEEN_ALL_DIRS, viewerColor);
           }
 
           const moves = stepMoves(board, r, c, piece.color, ORTHO_DIRS, viewerColor);
-
           for (const [dr, dc] of DIAG_DIRS) {
             for (let step = 1; step <= 2; step++) {
               const nr = r + dr * step;
@@ -1092,9 +1532,9 @@
         rules: [
           'Move Only (Green): Leaps in an L-shape like a Knight onto empty squares.',
           'Attack / Hex (Red): Targets any of the 8 adjacent King-ring squares around her.',
-          'Ranged Hex Curse: Permanently eliminates Pawns, Farmers, and Kings (delivering Check/Checkmate normally), while against any other enemy piece she stays on her square and transforms the target into a stunned (💫) Pawn for 1 turn!'
+          'Ranged Hex Curse: Permanently eliminates Pawns and Kings (delivering Check/Checkmate normally), while against any other enemy piece she stays on her square and transforms the target into a stunned (💫) Pawn for 1 turn!'
         ],
-        diagramNote: 'Hops via Knight jumps; kills adjacent Pawns/Farmers/Kings or hexes stronger adjacent foes into stunned Pawns.',
+        diagramNote: 'Hops via Knight jumps; kills adjacent Pawns/Kings or hexes stronger adjacent foes into stunned Pawns.',
         getMiniDiagram() {
           return {
             move: ['0,1', '0,3', '1,0', '1,4', '3,0', '3,4', '4,1', '4,3'],
@@ -1118,7 +1558,7 @@
             if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
               const target = getPerceivedPiece(board, nr, nc, viewerColor);
               if (target && target.color !== piece.color) {
-                const isLethalTarget = (target.type === 'p' || target.type === 'farmer' || target.type === 'k');
+                const isLethalTarget = (target.type === 'p' || target.type === 'k');
                 moves.push({
                   r: nr,
                   c: nc,
@@ -1131,6 +1571,42 @@
         },
         getAttackSquares(board, r, c, piece, viewerColor = null) {
           return stepMoves(board, r, c, piece.color, KING_RING_OFFSETS, viewerColor);
+        }
+      },
+      j: {
+        id: 'j',
+        name: 'Jester',
+        tag: 'Mimic Trickster',
+        cost: 10,
+        value: 6,
+        shopWeight: 1.5,
+        stunOnCapture: true,
+        promotionChoices: ['q', 'witch', 'n'],
+        rules: [
+          'Dynamic Mimicry: Moves and captures using the EXACT movement and attack geometry of the last piece moved by your opponent!',
+          'Turn-1 Stance: Before your opponent makes their first move (or if they moved a Jester), the Jester moves & captures 1 square in any direction like a King.',
+          'Pure Geometry (No Abilities): Copies ONLY movement & capture patterns—never special powers (no Ninja stealth, no Witch hexes, no Ambush).',
+          'Last Laugh Death-Stun: Whenever an enemy piece captures the Jester (including a King), that attacker is stunned (💫) for 1 full turn and cannot move or attack.'
+        ],
+        diagramNote: 'Default stance shown (1-tile King-step); during Battle, mirrors the last piece moved by your opponent!',
+        getMiniDiagram(mimicType = 'k') {
+          if (mimicType && mimicType !== 'j' && PIECE_REGISTRY[mimicType]) {
+            return PIECE_REGISTRY[mimicType].getMiniDiagram();
+          }
+          return {
+            move: [],
+            attack: [],
+            both: ['1,1', '1,2', '1,3', '2,1', '2,3', '3,1', '3,2', '3,3'],
+            blocker: null
+          };
+        },
+        getPseudoMoves(board, r, c, piece, viewerColor = null, lastMovedMap = null) {
+          const mimicType = getJesterMimicType(piece.color, lastMovedMap);
+          return getMimickedPseudoMoves(board, r, c, piece, mimicType, viewerColor);
+        },
+        getAttackSquares(board, r, c, piece, viewerColor = null, lastMovedMap = null) {
+          const mimicType = getJesterMimicType(piece.color, lastMovedMap);
+          return getMimickedAttackSquares(board, r, c, piece, mimicType, viewerColor);
         }
       },
       q: {
@@ -1162,16 +1638,15 @@
       }
     };
 
-    const LEGEND_ORDER = ['k', 'p', 'farmer', 'n', 'b', 'j', 'cannon', 'r', 'ninja', 'witch', 'q'];
-    const SHOP_POOL = Object.values(PIECE_REGISTRY).filter(p => p.shopWeight > 0);
+    const LEGEND_ORDER = ['k', 'p', 'farmer', 'n', 'b', 'cannon', 'r', 'ninja', 'witch', 'j', 'q'];
     const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
     function getPieceSVG(color, type, extraClass = '') {
       const isW = color === 'w';
-      const fill = isW ? '#ffffff' : '#1e293b';
-      const stroke = isW ? '#0f172a' : '#cbd5e1';
-      const strokeW = isW ? '2.2' : '1.65';
-      const accent = isW ? '#cbd5e1' : '#64748b';
+      const fill = isW ? 'var(--w-fill, #ffffff)' : 'var(--b-fill, #111827)';
+      const stroke = isW ? 'var(--w-stroke, #090d16)' : 'var(--b-stroke, #f8fafc)';
+      const strokeW = isW ? '2.2' : '1.7';
+      const accent = isW ? 'var(--w-accent, #cbd5e1)' : 'var(--b-accent, #64748b)';
       const jesterAccent = isW ? '#9333ea' : '#c084fc';
       const witchAccent = isW ? '#c026d3' : '#e879f9';
       const ninjaBand = isW ? '#0d9488' : '#2dd4bf';
@@ -1194,32 +1669,232 @@
     }
 
     // =========================================================================
-    // 2. GAME STATE & INITIALIZATION
+    // 2. MAIN MENU, OPTIONS & SETTINGS UI
+    // =========================================================================
+    let gameConfig = {
+      mode: 'LOCAL', // 'LOCAL' | 'BOT'
+      botDifficulty: 'medium' // 'easy' | 'medium' | 'hard'
+    };
+
+    function togglePlayModes() {
+      const drawer = document.getElementById('play-modes-drawer');
+      const chevron = document.getElementById('play-chevron');
+      const isHidden = drawer.classList.contains('hidden');
+      drawer.classList.toggle('hidden');
+      chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(-90deg)';
+    }
+
+    function launchGame(mode, botDifficulty = 'medium') {
+      gameConfig.mode = mode;
+      gameConfig.botDifficulty = botDifficulty;
+      document.getElementById('main-menu-screen').classList.add('hidden');
+      startNewMatch();
+    }
+
+    function returnToMainMenu() {
+      if (preFlipDelayTimeout) clearTimeout(preFlipDelayTimeout);
+      if (flipTimeout) clearTimeout(flipTimeout);
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      if (botThinkTimeout) clearTimeout(botThinkTimeout);
+      isTransitioningTurn = false;
+      isBotThinking = false;
+
+      document.getElementById('handoff-modal').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('promotion-modal').classList.add('hidden');
+      document.getElementById('draw-offer-modal').classList.add('hidden');
+      document.getElementById('resign-modal').classList.add('hidden');
+      closePieceInspector();
+
+      updateMenuBadges();
+      document.getElementById('main-menu-screen').classList.remove('hidden');
+    }
+
+    function updateMenuBadges() {
+      const count = userPrefs.enabledShopPieces.length;
+      const isClassic =
+        count === CLASSIC_IDS.length &&
+        CLASSIC_IDS.every(id => userPrefs.enabledShopPieces.includes(id));
+      const isAll = count === DRAFTABLE_IDS.length;
+
+      const poolBadge = document.getElementById('menu-pool-badge');
+      if (poolBadge) {
+        if (isAll) {
+          poolBadge.textContent = '⚔️ Armory: All 10 Pieces';
+        } else if (isClassic) {
+          poolBadge.textContent = '♟️ Armory: Classic Chess Only';
+        } else {
+          poolBadge.textContent = `⚔️ Armory: ${count} / 10 Types`;
+        }
+      }
+
+      const theme = BOARD_THEMES[userPrefs.themeId] || BOARD_THEMES.classic;
+      const themeBadge = document.getElementById('menu-theme-badge');
+      if (themeBadge) {
+        themeBadge.textContent = `🎨 Theme: ${theme.name}`;
+      }
+    }
+
+    // --- OPTIONS MODAL (SHOP PIECE FILTER) ---
+    function openOptionsModal() {
+      document.getElementById('options-warning').classList.add('hidden');
+      renderOptionsModal();
+      document.getElementById('options-modal').classList.remove('hidden');
+    }
+
+    function closeOptionsModal() {
+      document.getElementById('options-modal').classList.add('hidden');
+      updateMenuBadges();
+    }
+
+    function toggleShopPieceOption(pieceId) {
+      const idx = userPrefs.enabledShopPieces.indexOf(pieceId);
+      const warnEl = document.getElementById('options-warning');
+
+      if (idx !== -1) {
+        if (userPrefs.enabledShopPieces.length <= 1) {
+          warnEl.classList.remove('hidden');
+          return;
+        }
+        userPrefs.enabledShopPieces.splice(idx, 1);
+        warnEl.classList.add('hidden');
+      } else {
+        userPrefs.enabledShopPieces.push(pieceId);
+        warnEl.classList.add('hidden');
+      }
+      savePreferences();
+      renderOptionsModal();
+    }
+
+    function applyPiecePoolPreset(preset) {
+      document.getElementById('options-warning').classList.add('hidden');
+      if (preset === 'classic') {
+        userPrefs.enabledShopPieces = [...CLASSIC_IDS];
+      } else if (preset === 'custom') {
+        userPrefs.enabledShopPieces = [...CUSTOM_CHAOS_IDS];
+      } else {
+        userPrefs.enabledShopPieces = [...DRAFTABLE_IDS];
+      }
+      savePreferences();
+      renderOptionsModal();
+    }
+
+    function renderOptionsModal() {
+      const listEl = document.getElementById('options-piece-list');
+      listEl.innerHTML = '';
+
+      for (const id of DRAFTABLE_IDS) {
+        const def = PIECE_REGISTRY[id];
+        const isEnabled = userPrefs.enabledShopPieces.includes(id);
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.onclick = () => toggleShopPieceOption(id);
+        row.className = `p-2.5 rounded-xl border flex items-center justify-between text-left transition ${
+          isEnabled
+            ? 'bg-slate-800/95 border-amber-400/50 text-white'
+            : 'bg-slate-950/70 border-slate-800 text-slate-500 opacity-65 hover:opacity-90'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 shrink-0 flex items-center justify-center">${getPieceSVG('w', id)}</div>
+            <div class="truncate">
+              <div class="text-xs font-bold truncate">${def.name} <span class="font-mono text-amber-400">(${def.cost}🪙)</span></div>
+              <div class="text-[10px] text-slate-400 truncate">${def.tag}</div>
+            </div>
+          </div>
+          <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
+            isEnabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-500 border border-slate-700'
+          }">
+            ${isEnabled ? '✓' : ''}
+          </span>
+        `;
+        listEl.appendChild(row);
+      }
+
+      document.getElementById('options-count-label').textContent =
+        `${userPrefs.enabledShopPieces.length} / ${DRAFTABLE_IDS.length} pieces enabled`;
+    }
+
+    // --- SETTINGS MODAL (BOARD & PIECE THEMES) ---
+    function openSettingsModal() {
+      renderSettingsModal();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function renderSettingsModal() {
+      const grid = document.getElementById('theme-cards-grid');
+      grid.innerHTML = '';
+
+      for (const theme of Object.values(BOARD_THEMES)) {
+        const isSelected = userPrefs.themeId === theme.id;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => applyTheme(theme.id);
+        card.className = `p-3.5 rounded-xl border flex items-center justify-between gap-3 text-left transition ${
+          isSelected
+            ? 'bg-slate-800 border-sky-400 ring-2 ring-sky-400/35'
+            : 'bg-slate-950/70 hover:bg-slate-800/70 border-slate-800'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-lg overflow-hidden grid grid-cols-2 grid-rows-2 shrink-0 border" style="border-color: ${theme.border}">
+              <div style="background-color: ${theme.sqLight}"></div>
+              <div style="background-color: ${theme.sqDark}"></div>
+              <div style="background-color: ${theme.sqDark}"></div>
+              <div style="background-color: ${theme.sqLight}"></div>
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span>${theme.name}</span>
+                ${isSelected ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-extrabold">ACTIVE</span>' : ''}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5 leading-snug">${theme.desc}</div>
+            </div>
+          </div>
+          <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+            isSelected ? 'border-sky-400 bg-sky-400 text-slate-950 text-xs font-black' : 'border-slate-600'
+          }">
+            ${isSelected ? '✓' : ''}
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    // =========================================================================
+    // 3. GAME STATE & INITIALIZATION
     // =========================================================================
     let state = {
-      phase: 'DRAFT_WHITE', // 'DRAFT_WHITE' | 'DRAFT_BLACK' | 'BATTLE' | 'GAMEOVER'
+      phase: 'DRAFT_WHITE',
       sharedBudget: 45,
       baseShop: [],
       flipped: false,
-      drafts: {
-        w: null,
-        b: null
-      },
+      drafts: { w: null, b: null },
       selectedBarracksUid: null,
       selectedBoardCoord: null,
       board: null,
       turn: 'w',
       legalMoves: [],
       lastMove: null,
+      lastMovedPieceByColor: { w: null, b: null },
       ambushSquare: null,
       moveHistory: [],
       pendingPromotion: null
     };
 
     let isTransitioningTurn = false;
+    let isBotThinking = false;
     let preFlipDelayTimeout = null;
     let flipTimeout = null;
     let bannerTimeout = null;
+    let botThinkTimeout = null;
     let holdTimer = null;
     let suppressNextClick = false;
 
@@ -1227,13 +1902,21 @@
       return Array.from({ length: 8 }, () => Array(8).fill(null));
     }
 
+    function getActiveShopPool() {
+      const filtered = userPrefs.enabledShopPieces
+        .map(id => PIECE_REGISTRY[id])
+        .filter(p => p && p.shopWeight > 0);
+      return filtered.length > 0 ? filtered : [PIECE_REGISTRY.p];
+    }
+
     function generateShopItems() {
-      const totalWeight = SHOP_POOL.reduce((sum, p) => sum + p.shopWeight, 0);
+      const pool = getActiveShopPool();
+      const totalWeight = pool.reduce((sum, p) => sum + p.shopWeight, 0);
       const items = [];
       for (let i = 0; i < SHOP_SIZE; i++) {
         let roll = Math.random() * totalWeight;
-        let chosen = SHOP_POOL[0];
-        for (const candidate of SHOP_POOL) {
+        let chosen = pool[0];
+        for (const candidate of pool) {
           roll -= candidate.shopWeight;
           if (roll <= 0) {
             chosen = candidate;
@@ -1276,9 +1959,10 @@
       if (preFlipDelayTimeout) clearTimeout(preFlipDelayTimeout);
       if (flipTimeout) clearTimeout(flipTimeout);
       if (bannerTimeout) clearTimeout(bannerTimeout);
+      if (botThinkTimeout) clearTimeout(botThinkTimeout);
       isTransitioningTurn = false;
+      isBotThinking = false;
 
-      // Inclusive random budget between 20 and 70 coins
       const budget = Math.floor(Math.random() * (MAX_BUDGET - MIN_BUDGET + 1)) + MIN_BUDGET;
       const sharedShop = generateShopItems();
 
@@ -1297,6 +1981,7 @@
         turn: 'w',
         legalMoves: [],
         lastMove: null,
+        lastMovedPieceByColor: { w: null, b: null },
         ambushSquare: null,
         moveHistory: [],
         pendingPromotion: null
@@ -1321,7 +2006,7 @@
     }
 
     // =========================================================================
-    // 3. PRESS-AND-HOLD PIECE INSPECTOR (5x5 MINI-BOARD)
+    // 4. PRESS-AND-HOLD PIECE INSPECTOR (5x5 MINI-BOARD)
     // =========================================================================
     function attachPieceHoldGesture(element, pieceType, color = 'w', allowQuickClick = false) {
       let startX = 0;
@@ -1378,7 +2063,26 @@
       document.getElementById('inspector-piece-cost').textContent = def.cost === 0 ? 'Cost: Free (Royal)' : `Cost: ${def.cost}🪙`;
       document.getElementById('inspector-piece-value').textContent = `Material: ${def.value} pts`;
 
-      const diagram = def.getMiniDiagram();
+      const isBattle = (state.phase === 'BATTLE' || state.phase === 'GAMEOVER');
+      const jesterLiveEl = document.getElementById('inspector-jester-live');
+      const jesterStanceEl = document.getElementById('inspector-jester-stance');
+      let diagram;
+
+      if (pieceType === 'j' && isBattle) {
+        const mimicType = getJesterMimicType(color);
+        const mimicDef = PIECE_REGISTRY[mimicType] || PIECE_REGISTRY.k;
+        const oppColor = color === 'w' ? 'b' : 'w';
+        const rawLast = state.lastMovedPieceByColor[oppColor];
+        jesterLiveEl.classList.remove('hidden');
+        jesterStanceEl.textContent = (!rawLast || rawLast === 'j')
+          ? 'King-Step (Default)'
+          : `${mimicDef.name} Geometry`;
+        diagram = def.getMiniDiagram(mimicType);
+      } else {
+        jesterLiveEl.classList.add('hidden');
+        diagram = def.getMiniDiagram();
+      }
+
       const moveSet = new Set(diagram.move);
       const attackSet = new Set(diagram.attack);
       const bothSet = new Set(diagram.both);
@@ -1437,20 +2141,18 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closePieceInspector();
+        closeOptionsModal();
+        closeSettingsModal();
       }
     });
 
     // =========================================================================
-    // 4. DRAFT PHASE ACTIONS (STRICT 2-ROW DEPLOYMENT + 24-SLOT SHOP)
+    // 5. DRAFT PHASE ACTIONS & BOT AUTO-DRAFT / DEPLOYMENT
     // =========================================================================
     function getActiveDraft() {
       return state.phase === 'DRAFT_WHITE' ? state.drafts.w : state.drafts.b;
     }
 
-    /**
-     * White deploys strictly on Ranks 1–2 (rows 6 and 7);
-     * Black deploys strictly on Ranks 7–8 (rows 0 and 1).
-     */
     function isValidDeploySquare(color, r) {
       return color === 'w' ? (r >= 6 && r <= 7) : (r >= 0 && r <= 1);
     }
@@ -1530,7 +2232,6 @@
       const coord = `${r},${c}`;
       const existingPiece = draft.placements[coord];
 
-      // 1. Placing a piece from Barracks
       if (state.selectedBarracksUid) {
         const idx = draft.barracks.findIndex(p => p.uid === state.selectedBarracksUid);
         if (idx !== -1) {
@@ -1551,7 +2252,6 @@
         }
       }
 
-      // 2. Repositioning or recalling a piece already on the board
       if (state.selectedBoardCoord) {
         if (state.selectedBoardCoord === coord) {
           const returningPiece = draft.placements[coord];
@@ -1583,7 +2283,6 @@
         }
       }
 
-      // 3. Selecting a deployed piece
       if (existingPiece) {
         state.selectedBoardCoord = coord;
         state.selectedBarracksUid = null;
@@ -1636,16 +2335,22 @@
       renderAll();
     }
 
-    function autoPlaceRemaining() {
-      const draft = getActiveDraft();
+    function autoPlaceDraftPieces(draft, shuffleCols = false) {
       if (draft.barracks.length === 0) return;
 
       const backRow = draft.color === 'w' ? 7 : 0;
       const frontRow = draft.color === 'w' ? 6 : 1;
-      const preferredCols = [4, 3, 5, 2, 6, 1, 7, 0];
+      const baseCols = [4, 3, 5, 2, 6, 1, 7, 0];
+      const preferredCols = shuffleCols
+        ? [...baseCols].sort(() => Math.random() - 0.5)
+        : baseCols;
+
+      const backCols = shuffleCols
+        ? [4, 3, 5, 2, 6, 1, 7, 0]
+        : preferredCols;
 
       const backOpen = [];
-      for (const c of preferredCols) {
+      for (const c of backCols) {
         const coord = `${backRow},${c}`;
         if (!draft.placements[coord]) backOpen.push(coord);
       }
@@ -1655,6 +2360,12 @@
         const coord = `${frontRow},${c}`;
         if (!draft.placements[coord]) frontOpen.push(coord);
       }
+
+      draft.barracks.sort((a, b) => {
+        if (a.isKing) return -1;
+        if (b.isKing) return 1;
+        return PIECE_REGISTRY[b.type].value - PIECE_REGISTRY[a.type].value;
+      });
 
       const remaining = [];
       while (draft.barracks.length > 0) {
@@ -1671,10 +2382,62 @@
         }
       }
       draft.barracks = remaining;
+    }
 
+    function autoPlaceRemaining() {
+      const draft = getActiveDraft();
+      autoPlaceDraftPieces(draft, false);
       state.selectedBarracksUid = null;
       state.selectedBoardCoord = null;
       renderAll();
+    }
+
+    function executeBotDraftAndDeploy() {
+      const botDraft = state.drafts.b;
+      const diff = gameConfig.botDifficulty;
+
+      let safety = 0;
+      while (safety < 40) {
+        safety++;
+        const totalOwned = botDraft.barracks.length + Object.keys(botDraft.placements).length;
+        if (totalOwned >= MAX_ARMY_PIECES) break;
+
+        const affordable = botDraft.shop.filter(s => !s.sold && s.cost <= botDraft.coins);
+        if (affordable.length === 0) break;
+
+        let chosen = null;
+        if (diff === 'easy') {
+          chosen = affordable[Math.floor(Math.random() * affordable.length)];
+        } else {
+          const infantryCount = botDraft.barracks.filter(p => p.type === 'p' || p.type === 'farmer').length;
+          const scored = affordable.map(item => {
+            const def = PIECE_REGISTRY[item.type];
+            let score = (def.value / Math.max(1, item.cost)) * 10 + def.value * 1.4;
+            if ((item.type === 'p' || item.type === 'farmer') && infantryCount < 5) {
+              score += 4.5;
+            }
+            if (diff === 'hard' && ['j', 'witch', 'ninja', 'q', 'cannon', 'r'].includes(item.type)) {
+              score += 3.0;
+            }
+            score += Math.random() * (diff === 'medium' ? 5.0 : 2.2);
+            return { item, score };
+          });
+          scored.sort((a, b) => b.score - a.score);
+          chosen = scored[0].item;
+        }
+
+        botDraft.coins -= chosen.cost;
+        chosen.sold = true;
+        botDraft.barracks.push({
+          uid: `b-${chosen.type}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          type: chosen.type,
+          cost: chosen.cost,
+          isKing: false,
+          fromShopId: chosen.shopId
+        });
+      }
+
+      autoPlaceDraftPieces(botDraft, true);
     }
 
     function isKingPlaced(draft) {
@@ -1686,6 +2449,12 @@
       if (!isKingPlaced(draft)) return;
 
       if (state.phase === 'DRAFT_WHITE') {
+        if (gameConfig.mode === 'BOT') {
+          executeBotDraftAndDeploy();
+          startBattlePhase();
+          return;
+        }
+
         state.phase = 'DRAFT_BLACK';
         state.selectedBarracksUid = 'b-king';
         state.selectedBoardCoord = null;
@@ -1704,7 +2473,7 @@
     }
 
     // =========================================================================
-    // 5. BATTLE PHASE & SEQUENTIAL MOVE-THEN-FLIP TRANSITIONS
+    // 6. BATTLE PHASE, SEQUENTIAL TRANSITIONS & BOT AI ENGINE
     // =========================================================================
     function startBattlePhase() {
       state.phase = 'BATTLE';
@@ -1715,6 +2484,7 @@
       state.turn = 'w';
       state.legalMoves = [];
       state.lastMove = null;
+      state.lastMovedPieceByColor = { w: null, b: null };
       state.ambushSquare = null;
       state.moveHistory = [];
 
@@ -1740,7 +2510,11 @@
       }
 
       renderAll();
-      showTurnTransitionBanner('w', isKingInCheck(state.board, 'w'), null);
+      if (gameConfig.mode === 'LOCAL') {
+        showTurnTransitionBanner('w', isKingInCheck(state.board, 'w'), null);
+      } else {
+        flashHint(`🤖 Bot (${gameConfig.botDifficulty.toUpperCase()}) deployed ${Object.keys(state.drafts.b.placements).length} pieces! Your move as White.`);
+      }
       checkEndOfTurnConditions();
     }
 
@@ -1784,12 +2558,18 @@
       }, 1050);
     }
 
-    /**
-     * Sequential Move-Then-Flip Turn Transition:
-     * 1. Immediately renders the completed move on the current player's orientation for 480ms.
-     * 2. Smoothly rotates the board 180° with counter-rotating upright pieces and displays the turn banner.
-     */
-    function scheduleMoveThenFlipTransition(nextTurn, enemyInCheck, specialAlert) {
+    function handlePostMoveTransition(nextTurn, enemyInCheck, specialAlert) {
+      if (gameConfig.mode === 'BOT') {
+        state.turn = nextTurn;
+        state.flipped = false;
+        renderAll();
+
+        if (nextTurn === 'b' && state.phase === 'BATTLE') {
+          triggerBotTurn();
+        }
+        return;
+      }
+
       isTransitioningTurn = true;
       const moverViewer = nextTurn === 'w' ? 'b' : 'w';
 
@@ -1836,6 +2616,245 @@
       }, 480);
     }
 
+    // --- BOT AI DECISION ENGINE (EASY / MEDIUM / HARD) ---
+    function triggerBotTurn() {
+      isBotThinking = true;
+      renderStatusBanner();
+
+      if (botThinkTimeout) clearTimeout(botThinkTimeout);
+      botThinkTimeout = setTimeout(() => {
+        if (state.phase !== 'BATTLE' || state.turn !== 'b') {
+          isBotThinking = false;
+          return;
+        }
+
+        const chosen = chooseBotMove(state.board, gameConfig.botDifficulty);
+        isBotThinking = false;
+
+        if (!chosen) {
+          checkEndOfTurnConditions();
+          return;
+        }
+
+        const movingPiece = state.board[chosen.fromR][chosen.fromC];
+        const collision = findInvisibleNinjaCollision(
+          state.board,
+          chosen.fromR,
+          chosen.fromC,
+          chosen.move.r,
+          chosen.move.c,
+          'b'
+        );
+
+        if (collision) {
+          finalizeAmbushReveal(chosen.fromR, chosen.fromC, collision.r, collision.c, collision.ninja);
+          return;
+        }
+
+        const capturedPiece = state.board[chosen.move.r][chosen.move.c];
+
+        if (chosen.move.isHexPolymorph) {
+          finalizeHexPolymorph(chosen.fromR, chosen.fromC, chosen.move.r, chosen.move.c, capturedPiece);
+          return;
+        }
+
+        let promoType = null;
+        let finalType = movingPiece.type;
+        if (chosen.move.isPromotion) {
+          const pool = PIECE_REGISTRY[movingPiece.type]?.promotionChoices || ['q', 'witch', 'n'];
+          promoType = pool[0];
+          finalType = promoType;
+        }
+
+        finalizeBattleMove(chosen.fromR, chosen.fromC, chosen.move.r, chosen.move.c, finalType, capturedPiece, promoType);
+      }, 520);
+    }
+
+    function getAllLegalMovesForSide(board, color, viewerColor, lastMovedMap) {
+      const all = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color) {
+            const moves = getLegalMovesForSquare(board, r, c, viewerColor, lastMovedMap);
+            for (const m of moves) {
+              all.push({ fromR: r, fromC: c, piece: p, move: m });
+            }
+          }
+        }
+      }
+      return all;
+    }
+
+    function simulateBotMove(board, entry, sideColor, viewerColor, lastMovedMap) {
+      const sim = cloneBoard(board);
+      const nextLastMoved = { ...lastMovedMap };
+      const { fromR, fromC, piece, move } = entry;
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = sim[r][c];
+          if (cell && cell.color === sideColor) {
+            if (cell.stunnedTurns > 0) cell.stunnedTurns = Math.max(0, cell.stunnedTurns - 1);
+            if (cell.invisibleTurns > 0) cell.invisibleTurns = Math.max(0, cell.invisibleTurns - 1);
+          }
+        }
+      }
+
+      const perceivedTarget = getPerceivedPiece(sim, move.r, move.c, viewerColor);
+
+      if (move.isHexPolymorph && perceivedTarget) {
+        sim[move.r][move.c] = {
+          color: perceivedTarget.color,
+          type: 'p',
+          stunnedTurns: 1,
+          invisibleTurns: 0,
+          hasMoved: true
+        };
+        nextLastMoved[sideColor] = piece.type;
+        return { board: sim, lastMovedMap: nextLastMoved };
+      }
+
+      const triggeredStun = Boolean(perceivedTarget && PIECE_REGISTRY[perceivedTarget.type]?.stunOnCapture);
+      const finalType = move.isPromotion
+        ? (PIECE_REGISTRY[piece.type]?.promotionChoices?.[0] || 'q')
+        : piece.type;
+      const triggeredStealth = Boolean(perceivedTarget && PIECE_REGISTRY[finalType]?.stealthOnCapture);
+
+      sim[move.r][move.c] = {
+        color: sideColor,
+        type: finalType,
+        stunnedTurns: triggeredStun ? 1 : 0,
+        invisibleTurns: triggeredStealth ? 1 : 0,
+        hasMoved: true
+      };
+      sim[fromR][fromC] = null;
+      nextLastMoved[sideColor] = finalType;
+      return { board: sim, lastMovedMap: nextLastMoved };
+    }
+
+    function evaluateBoardForBlack(board, viewerColor, lastMovedMap) {
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = getPerceivedPiece(board, r, c, viewerColor);
+          if (!p) continue;
+          const def = PIECE_REGISTRY[p.type];
+          let val = def ? def.value : 0;
+
+          if (p.stunnedTurns > 0) {
+            val -= 1.3;
+          }
+
+          const centerDist = Math.abs(3.5 - r) + Math.abs(3.5 - c);
+          const posBonus = (7 - centerDist) * 0.06;
+          const advanceBonus = p.color === 'b' ? r * 0.04 : (7 - r) * 0.04;
+
+          if (p.color === 'b') {
+            score += val + posBonus + advanceBonus;
+          } else {
+            score -= val + posBonus + advanceBonus;
+          }
+        }
+      }
+
+      if (isKingInCheck(board, 'w', viewerColor, lastMovedMap)) score += 0.85;
+      if (isKingInCheck(board, 'b', viewerColor, lastMovedMap)) score -= 0.95;
+      return score;
+    }
+
+    function minimaxBot(board, depth, alpha, beta, maximizingBlack, viewerColor, lastMovedMap) {
+      const side = maximizingBlack ? 'b' : 'w';
+      const moves = getAllLegalMovesForSide(board, side, viewerColor, lastMovedMap);
+
+      if (moves.length === 0) {
+        if (isKingInCheck(board, side, viewerColor, lastMovedMap)) {
+          return maximizingBlack ? -999 - depth : 999 + depth;
+        }
+        return 0;
+      }
+
+      if (depth === 0) {
+        return evaluateBoardForBlack(board, viewerColor, lastMovedMap);
+      }
+
+      moves.sort((a, b) => {
+        const capA = getPerceivedPiece(board, a.move.r, a.move.c, viewerColor) ? 10 : 0;
+        const capB = getPerceivedPiece(board, b.move.r, b.move.c, viewerColor) ? 10 : 0;
+        return (capB + (b.move.isPromotion ? 8 : 0)) - (capA + (a.move.isPromotion ? 8 : 0));
+      });
+
+      if (maximizingBlack) {
+        let maxEval = -Infinity;
+        for (const m of moves) {
+          const simState = simulateBotMove(board, m, 'b', viewerColor, lastMovedMap);
+          const ev = minimaxBot(simState.board, depth - 1, alpha, beta, false, viewerColor, simState.lastMovedMap);
+          if (ev > maxEval) maxEval = ev;
+          if (ev > alpha) alpha = ev;
+          if (beta <= alpha) break;
+        }
+        return maxEval;
+      } else {
+        let minEval = Infinity;
+        for (const m of moves) {
+          const simState = simulateBotMove(board, m, 'w', viewerColor, lastMovedMap);
+          const ev = minimaxBot(simState.board, depth - 1, alpha, beta, true, viewerColor, simState.lastMovedMap);
+          if (ev < minEval) minEval = ev;
+          if (ev < beta) beta = ev;
+          if (beta <= alpha) break;
+        }
+        return minEval;
+      }
+    }
+
+    function chooseBotMove(board, difficulty) {
+      const viewerColor = 'b';
+      const baseLastMoved = { ...state.lastMovedPieceByColor };
+      const legalEntries = getAllLegalMovesForSide(board, 'b', viewerColor, baseLastMoved);
+      if (legalEntries.length === 0) return null;
+
+      if (difficulty === 'easy') {
+        if (Math.random() < 0.55) {
+          return legalEntries[Math.floor(Math.random() * legalEntries.length)];
+        }
+        let best = legalEntries[0];
+        let bestScore = -Infinity;
+        for (const entry of legalEntries) {
+          const simState = simulateBotMove(board, entry, 'b', viewerColor, baseLastMoved);
+          const s = evaluateBoardForBlack(simState.board, viewerColor, simState.lastMovedMap) + (Math.random() - 0.5) * 2.5;
+          if (s > bestScore) {
+            bestScore = s;
+            best = entry;
+          }
+        }
+        return best;
+      }
+
+      const searchDepth = difficulty === 'hard' ? 2 : 1;
+      const noiseRange = difficulty === 'hard' ? 0.12 : 0.75;
+
+      let bestEntries = [];
+      let bestScore = -Infinity;
+
+      for (const entry of legalEntries) {
+        const simState = simulateBotMove(board, entry, 'b', viewerColor, baseLastMoved);
+        const rawScore = minimaxBot(simState.board, searchDepth, -Infinity, Infinity, false, viewerColor, simState.lastMovedMap);
+        const noisyScore = rawScore + (Math.random() - 0.5) * noiseRange;
+
+        if (noisyScore > bestScore + 0.001) {
+          bestScore = noisyScore;
+          bestEntries = [entry];
+        } else if (Math.abs(noisyScore - bestScore) <= 0.001) {
+          bestEntries.push(entry);
+        }
+      }
+
+      return bestEntries[Math.floor(Math.random() * bestEntries.length)] || legalEntries[0];
+    }
+
+    // =========================================================================
+    // 7. CORE CHESS / CUSTOM RULES EVALUATION
+    // =========================================================================
     function cloneBoard(board) {
       return board.map(row => row.map(cell => (cell ? { ...cell } : null)));
     }
@@ -1852,7 +2871,7 @@
       return null;
     }
 
-    function isSquareAttacked(board, targetR, targetC, attackerColor, viewerColor = null) {
+    function isSquareAttacked(board, targetR, targetC, attackerColor, viewerColor = null, lastMovedMap = null) {
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           const p = board[r][c];
@@ -1861,8 +2880,8 @@
           const def = PIECE_REGISTRY[p.type];
           if (!def) continue;
           const attacks = def.getAttackSquares
-            ? def.getAttackSquares(board, r, c, p, viewerColor)
-            : def.getPseudoMoves(board, r, c, p, viewerColor);
+            ? def.getAttackSquares(board, r, c, p, viewerColor, lastMovedMap)
+            : def.getPseudoMoves(board, r, c, p, viewerColor, lastMovedMap);
           if (attacks.some(m => m.r === targetR && m.c === targetC)) {
             return true;
           }
@@ -1871,11 +2890,11 @@
       return false;
     }
 
-    function isKingInCheck(board, color, viewerColor = null) {
+    function isKingInCheck(board, color, viewerColor = null, lastMovedMap = null) {
       const kPos = findKingPos(board, color);
       if (!kPos) return false;
       const enemy = color === 'w' ? 'b' : 'w';
-      return isSquareAttacked(board, kPos.r, kPos.c, enemy, viewerColor);
+      return isSquareAttacked(board, kPos.r, kPos.c, enemy, viewerColor, lastMovedMap);
     }
 
     function isKingStunned(board, color) {
@@ -1885,7 +2904,7 @@
       return Boolean(king && king.stunnedTurns && king.stunnedTurns > 0);
     }
 
-    function getLegalMovesForSquare(board, r, c, viewerColor = null) {
+    function getLegalMovesForSquare(board, r, c, viewerColor = null, lastMovedMap = null) {
       const piece = board[r][c];
       if (!piece) return [];
       if (piece.stunnedTurns && piece.stunnedTurns > 0) return [];
@@ -1893,7 +2912,7 @@
       const def = PIECE_REGISTRY[piece.type];
       if (!def) return [];
 
-      const pseudo = def.getPseudoMoves(board, r, c, piece, viewerColor);
+      const pseudo = def.getPseudoMoves(board, r, c, piece, viewerColor, lastMovedMap);
       return pseudo.filter(move => {
         const sim = cloneBoard(board);
         if (move.isHexPolymorph) {
@@ -1914,16 +2933,16 @@
             sim[r][c] = null;
           }
         }
-        return !isKingInCheck(sim, piece.color, viewerColor);
+        return !isKingInCheck(sim, piece.color, viewerColor, lastMovedMap);
       });
     }
 
-    function hasAnyLegalMoves(board, color, viewerColor = null) {
+    function hasAnyLegalMoves(board, color, viewerColor = null, lastMovedMap = null) {
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           const p = board[r][c];
           if (p && p.color === color) {
-            if (getLegalMovesForSquare(board, r, c, viewerColor).length > 0) return true;
+            if (getLegalMovesForSquare(board, r, c, viewerColor, lastMovedMap).length > 0) return true;
           }
         }
       }
@@ -1994,7 +3013,8 @@
     }
 
     function handleBattleSquareClick(r, c) {
-      if (state.phase !== 'BATTLE' || state.pendingPromotion || isTransitioningTurn) return;
+      if (state.phase !== 'BATTLE' || state.pendingPromotion || isTransitioningTurn || isBotThinking) return;
+      if (gameConfig.mode === 'BOT' && state.turn === 'b') return;
 
       const rawPiece = state.board[r][c];
       const clickedPiece = isPieceInvisibleTo(rawPiece, state.turn) ? null : rawPiece;
@@ -2024,6 +3044,11 @@
         } else {
           state.selectedBoardCoord = coord;
           state.legalMoves = getLegalMovesForSquare(state.board, r, c, state.turn);
+          if (clickedPiece.type === 'j') {
+            const mimicType = getJesterMimicType(clickedPiece.color);
+            const mimicName = PIECE_REGISTRY[mimicType]?.name || 'King';
+            flashHint(`🃏 Jester is currently mimicking ${mimicName} movement & capture geometry!`);
+          }
         }
         renderAll();
         return;
@@ -2090,19 +3115,21 @@
       decrementEndOfTurnEffects(moverColor);
       ninjaPiece.invisibleTurns = 0;
 
+      state.lastMovedPieceByColor[moverColor] = moverPiece.type;
       state.ambushSquare = `${ninjaR},${ninjaC}`;
       state.lastMove = { from: `${fromR},${fromC}`, to: `${ninjaR},${ninjaC}`, isSecret: false };
       state.selectedBoardCoord = null;
       state.legalMoves = [];
 
       const nextTurn = moverColor === 'w' ? 'b' : 'w';
-      const enemyInCheck = isKingInCheck(state.board, nextTurn, nextTurn);
-      const enemyCanMove = hasAnyLegalMoves(state.board, nextTurn, nextTurn);
-      const insufficient = isInsufficientMaterial(state.board);
+      const enemyKingMissing = !findKingPos(state.board, nextTurn);
+      const enemyInCheck = !enemyKingMissing && isKingInCheck(state.board, nextTurn, nextTurn);
+      const enemyCanMove = !enemyKingMissing && hasAnyLegalMoves(state.board, nextTurn, nextTurn);
+      const insufficient = !enemyKingMissing && isInsufficientMaterial(state.board);
 
       let suffix = '';
-      if (!enemyCanMove) {
-        suffix = enemyInCheck ? '#' : ' (½-½)';
+      if (enemyKingMissing || !enemyCanMove) {
+        suffix = (enemyKingMissing || enemyInCheck) ? '#' : ' (½-½)';
       } else if (insufficient) {
         suffix = ' (½-½)';
       } else if (enemyInCheck) {
@@ -2114,18 +3141,19 @@
       state.moveHistory.push({ color: moverColor, notation, isSecret: false });
       flashHint(`🥷 Surprise Ambush! Hidden Ninja revealed at ${formatCoord(ninjaR, ninjaC)} — ${moverName} halted!`);
 
-      if (!enemyCanMove || insufficient) {
+      if (enemyKingMissing || !enemyCanMove || insufficient) {
         state.turn = nextTurn;
-        state.flipped = (nextTurn === 'b');
+        state.flipped = (gameConfig.mode === 'LOCAL' && nextTurn === 'b');
         renderAll();
         checkEndOfTurnConditions();
       } else {
-        scheduleMoveThenFlipTransition(nextTurn, enemyInCheck, 'ambush');
+        handlePostMoveTransition(nextTurn, enemyInCheck, 'ambush');
       }
     }
 
     function finalizeHexPolymorph(fromR, fromC, targetR, targetC, targetPiece) {
       const moverColor = state.turn;
+      const movingPiece = state.board[fromR][fromC];
 
       decrementEndOfTurnEffects(moverColor);
 
@@ -2138,19 +3166,21 @@
         hasMoved: true
       };
 
+      state.lastMovedPieceByColor[moverColor] = movingPiece.type;
       state.ambushSquare = null;
       state.lastMove = { from: `${fromR},${fromC}`, to: `${targetR},${targetC}`, isSecret: false };
       state.selectedBoardCoord = null;
       state.legalMoves = [];
 
       const nextTurn = moverColor === 'w' ? 'b' : 'w';
-      const enemyInCheck = isKingInCheck(state.board, nextTurn, nextTurn);
-      const enemyCanMove = hasAnyLegalMoves(state.board, nextTurn, nextTurn);
-      const insufficient = isInsufficientMaterial(state.board);
+      const enemyKingMissing = !findKingPos(state.board, nextTurn);
+      const enemyInCheck = !enemyKingMissing && isKingInCheck(state.board, nextTurn, nextTurn);
+      const enemyCanMove = !enemyKingMissing && hasAnyLegalMoves(state.board, nextTurn, nextTurn);
+      const insufficient = !enemyKingMissing && isInsufficientMaterial(state.board);
 
       let suffix = '';
-      if (!enemyCanMove) {
-        suffix = enemyInCheck ? '#' : ' (½-½)';
+      if (enemyKingMissing || !enemyCanMove) {
+        suffix = (enemyKingMissing || enemyInCheck) ? '#' : ' (½-½)';
       } else if (insufficient) {
         suffix = ' (½-½)';
       } else if (enemyInCheck) {
@@ -2161,13 +3191,13 @@
       state.moveHistory.push({ color: moverColor, notation, isSecret: false });
       flashHint(`🪄 Witch hexed ${nextTurn === 'w' ? 'White' : 'Black'}'s ${victimName} into a stunned Pawn!`);
 
-      if (!enemyCanMove || insufficient) {
+      if (enemyKingMissing || !enemyCanMove || insufficient) {
         state.turn = nextTurn;
-        state.flipped = (nextTurn === 'b');
+        state.flipped = (gameConfig.mode === 'LOCAL' && nextTurn === 'b');
         renderAll();
         checkEndOfTurnConditions();
       } else {
-        scheduleMoveThenFlipTransition(nextTurn, enemyInCheck, 'stun');
+        handlePostMoveTransition(nextTurn, enemyInCheck, 'stun');
       }
     }
 
@@ -2181,7 +3211,7 @@
       document.getElementById('promotion-subtitle').textContent =
         sourceType === 'farmer'
           ? 'Farmers promote into tactical specialists:'
-          : 'Pawns promote into royal or arcane elites:';
+          : 'Promote into a royal or arcane elite:';
 
       choicesEl.className = promoTypes.length === 5
         ? 'grid grid-cols-5 gap-2'
@@ -2228,6 +3258,9 @@
       };
       state.board[fromR][fromC] = null;
 
+      // Record last moved piece type for opponent's Mimic Jester (even if invisible!)
+      state.lastMovedPieceByColor[moverColor] = finalType;
+
       const isStealthMove = triggeredStealth || wasAlreadyInvisible;
       state.ambushSquare = null;
       state.lastMove = {
@@ -2240,29 +3273,26 @@
       state.legalMoves = [];
 
       const nextTurn = moverColor === 'w' ? 'b' : 'w';
-      const enemyInCheck = isKingInCheck(state.board, nextTurn, nextTurn);
-      const enemyCanMove = hasAnyLegalMoves(state.board, nextTurn, nextTurn);
-      const insufficient = isInsufficientMaterial(state.board);
+      const enemyKingMissing = !findKingPos(state.board, nextTurn);
+      const enemyInCheck = !enemyKingMissing && isKingInCheck(state.board, nextTurn, nextTurn);
+      const enemyCanMove = !enemyKingMissing && hasAnyLegalMoves(state.board, nextTurn, nextTurn);
+      const insufficient = !enemyKingMissing && isInsufficientMaterial(state.board);
 
       let suffix = '';
-      if (!enemyCanMove) {
-        suffix = enemyInCheck ? '#' : ' (½-½)';
+      if (enemyKingMissing || !enemyCanMove) {
+        suffix = (enemyKingMissing || enemyInCheck) ? '#' : ' (½-½)';
       } else if (insufficient) {
         suffix = ' (½-½)';
       } else if (enemyInCheck) {
         suffix = '+';
       }
-      if (triggeredStun) {
-        suffix += ' 💫';
-      }
-      if (triggeredStealth) {
-        suffix += ' 🥷';
-      }
+      if (triggeredStun) suffix += ' 💫';
+      if (triggeredStealth) suffix += ' 🥷';
 
       if (triggeredStun && triggeredStealth) {
         flashHint(`💫🥷 Ninja captured a Jester! Vanished in smoke AND stunned for 1 turn.`);
       } else if (triggeredStun) {
-        flashHint(`💫 Jester captured! ${moverColor === 'w' ? 'White' : 'Black'}'s ${PIECE_REGISTRY[finalType].name} is stunned for 1 turn.`);
+        flashHint(`💫 Jester's Last Laugh! ${moverColor === 'w' ? 'White' : 'Black'}'s ${PIECE_REGISTRY[finalType].name} is stunned for 1 turn.`);
       } else if (triggeredStealth) {
         flashHint(`🥷 Smoke Bomb! ${moverColor === 'w' ? 'White' : 'Black'}'s Ninja vanished for 1 turn — glides like a Queen while stealthed!`);
       }
@@ -2287,18 +3317,19 @@
 
       const specialAlert = triggeredStun ? 'stun' : (triggeredStealth ? 'stealth' : null);
 
-      if (!enemyCanMove || insufficient) {
+      if (enemyKingMissing || !enemyCanMove || insufficient) {
         state.turn = nextTurn;
-        state.flipped = (nextTurn === 'b');
+        state.flipped = (gameConfig.mode === 'LOCAL' && nextTurn === 'b');
         renderAll();
         checkEndOfTurnConditions();
       } else {
-        scheduleMoveThenFlipTransition(nextTurn, enemyInCheck, specialAlert);
+        handlePostMoveTransition(nextTurn, enemyInCheck, specialAlert);
       }
     }
 
     function endMatchWithResult(iconText, titleText, subtitleText, logMarker = null) {
       state.phase = 'GAMEOVER';
+      isBotThinking = false;
       if (logMarker && state.moveHistory.length > 0) {
         state.moveHistory[state.moveHistory.length - 1].notation += ` ${logMarker}`;
       }
@@ -2312,6 +3343,20 @@
 
     function checkEndOfTurnConditions() {
       const current = state.turn;
+      const kingPos = findKingPos(state.board, current);
+
+      // Direct King Capture Victory (e.g., after a Surprise Ambush reveals an assassin next to an exposed King)
+      if (!kingPos) {
+        const winner = current === 'w' ? 'Black' : 'White';
+        const loser = current === 'w' ? 'White' : 'Black';
+        endMatchWithResult(
+          '👑',
+          'Royal Assassination!',
+          `${loser}'s King was captured on the battlefield! ${winner} wins the match!`
+        );
+        return;
+      }
+
       const inCheck = isKingInCheck(state.board, current, current);
       const canMove = hasAnyLegalMoves(state.board, current, current);
       const kingStunned = isKingStunned(state.board, current);
@@ -2345,10 +3390,26 @@
     }
 
     // =========================================================================
-    // 6. DRAW OFFERS & RESIGNATION CONTROLS
+    // 8. DRAW OFFERS & RESIGNATION CONTROLS
     // =========================================================================
     function openDrawOfferModal() {
-      if (state.phase !== 'BATTLE' || isTransitioningTurn) return;
+      if (state.phase !== 'BATTLE' || isTransitioningTurn || isBotThinking) return;
+
+      if (gameConfig.mode === 'BOT') {
+        const botEval = evaluateBoardForBlack(state.board, 'b', state.lastMovedPieceByColor);
+        if (botEval <= -4.0) {
+          endMatchWithResult(
+            '🤝',
+            'Draw Accepted by Bot',
+            `The ${gameConfig.botDifficulty.toUpperCase()} Bot accepted your draw offer!`,
+            '(½-½)'
+          );
+        } else {
+          flashHint(`🤖 The ${gameConfig.botDifficulty.toUpperCase()} Bot declined your draw offer and fights on!`);
+        }
+        return;
+      }
+
       const proposer = state.turn === 'w' ? 'White' : 'Black';
       const responder = state.turn === 'w' ? 'Black' : 'White';
       document.getElementById('draw-offer-text').innerHTML =
@@ -2373,7 +3434,7 @@
     }
 
     function openResignModal() {
-      if (state.phase !== 'BATTLE' || isTransitioningTurn) return;
+      if (state.phase !== 'BATTLE' || isTransitioningTurn || isBotThinking) return;
       const resigner = state.turn === 'w' ? 'White' : 'Black';
       const winner = state.turn === 'w' ? 'Black' : 'White';
       document.getElementById('resign-confirm-text').innerHTML =
@@ -2399,7 +3460,7 @@
     }
 
     // =========================================================================
-    // 7. RENDERING & UI SYNC
+    // 9. RENDERING & UI SYNC
     // =========================================================================
     function toggleBoardFlip() {
       if (isTransitioningTurn) return;
@@ -2417,16 +3478,29 @@
     }
 
     function renderAll() {
+      renderHeaderBadge();
       renderStepper();
       renderStatusBanner();
       renderBoard();
       renderSidebar();
     }
 
+    function renderHeaderBadge() {
+      const badge = document.getElementById('header-mode-badge');
+      if (gameConfig.mode === 'BOT') {
+        const diffLabel = gameConfig.botDifficulty.charAt(0).toUpperCase() + gameConfig.botDifficulty.slice(1);
+        badge.textContent = `🤖 vs. Bot (${diffLabel})`;
+      } else {
+        badge.textContent = '👥 Local 2P';
+      }
+    }
+
     function renderStepper() {
       const sw = document.getElementById('step-white');
       const sb = document.getElementById('step-black');
       const st = document.getElementById('step-battle');
+
+      sb.textContent = gameConfig.mode === 'BOT' ? '2. Bot Draft' : '2. Black Draft';
 
       const activeClass = 'px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 font-bold';
       const doneClass = 'px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
@@ -2447,20 +3521,37 @@
       }
     }
 
+    function hasJesterOnBoard(board, color) {
+      if (!board) return false;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color && p.type === 'j') return true;
+        }
+      }
+      return false;
+    }
+
     function renderStatusBanner() {
       const dot = document.getElementById('turn-indicator');
       const title = document.getElementById('status-title');
       const sub = document.getElementById('status-subtitle');
       const budgetBadge = document.getElementById('budget-badge');
+      const mimicBadge = document.getElementById('jester-mimic-badge');
+      const mimicLabel = document.getElementById('jester-mimic-label');
 
       if (state.phase === 'DRAFT_WHITE' || state.phase === 'DRAFT_BLACK') {
         const draft = getActiveDraft();
         const isW = draft.color === 'w';
         budgetBadge.classList.remove('hidden');
+        mimicBadge.classList.add('hidden');
+        mimicBadge.classList.remove('flex');
         dot.className = isW
-          ? 'w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20'
-          : 'w-3.5 h-3.5 rounded-full bg-slate-950 border-2 border-slate-300 ring-4 ring-slate-400/20';
-        title.textContent = isW ? "White's Deployment Phase" : "Black's Deployment Phase";
+          ? 'w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20 shrink-0'
+          : 'w-3.5 h-3.5 rounded-full bg-slate-950 border-2 border-slate-300 ring-4 ring-slate-400/20 shrink-0';
+        title.textContent = isW
+          ? (gameConfig.mode === 'BOT' ? 'Draft Your Army (White)' : "White's Deployment Phase")
+          : "Black's Deployment Phase";
         sub.textContent = isW
           ? "Buy from the 24-Slot Armory & deploy strictly on Ranks 1–2 (2 rows max)."
           : "Buy from the 24-Slot Armory & deploy strictly on Ranks 7–8 (2 rows max).";
@@ -2469,13 +3560,34 @@
       } else {
         budgetBadge.classList.add('hidden');
         const isW = state.turn === 'w';
+        const activeSide = (gameConfig.mode === 'BOT') ? 'w' : state.turn;
+        const showMimic = state.phase === 'BATTLE' && hasJesterOnBoard(state.board, activeSide);
+
+        if (showMimic) {
+          const mimicType = getJesterMimicType(activeSide);
+          const oppColor = activeSide === 'w' ? 'b' : 'w';
+          const rawLast = state.lastMovedPieceByColor[oppColor];
+          const mimicName = (!rawLast || rawLast === 'j')
+            ? 'King'
+            : (PIECE_REGISTRY[mimicType]?.name || 'King');
+          mimicLabel.textContent = `Mimic: ${mimicName}`;
+          mimicBadge.classList.remove('hidden');
+          mimicBadge.classList.add('flex');
+        } else {
+          mimicBadge.classList.add('hidden');
+          mimicBadge.classList.remove('flex');
+        }
+
         dot.className = isW
-          ? 'w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20'
-          : 'w-3.5 h-3.5 rounded-full bg-slate-950 border-2 border-slate-300 ring-4 ring-slate-400/20';
+          ? 'w-3.5 h-3.5 rounded-full bg-white ring-4 ring-white/20 shrink-0'
+          : 'w-3.5 h-3.5 rounded-full bg-slate-950 border-2 border-slate-300 ring-4 ring-slate-400/20 shrink-0';
 
         if (state.phase === 'GAMEOVER') {
           title.textContent = 'Match Concluded';
-          sub.textContent = 'Click "New Match" in the top right for a fresh 20–70 coin draft & 24-slot shop.';
+          sub.textContent = 'Click "Rematch" or return to the Main Menu to change mode, pieces, or theme.';
+        } else if (gameConfig.mode === 'BOT' && !isW) {
+          title.textContent = `🤖 Bot (${gameConfig.botDifficulty.toUpperCase()}) is Thinking...`;
+          sub.textContent = 'Evaluating tactics across the 8×8 battlefield...';
         } else {
           const inCheck = isKingInCheck(state.board, state.turn, state.turn);
           const kingStunned = isKingStunned(state.board, state.turn);
@@ -2497,7 +3609,7 @@
 
       const isDraft = (state.phase === 'DRAFT_WHITE' || state.phase === 'DRAFT_BLACK');
       const draft = isDraft ? getActiveDraft() : null;
-      const activeViewer = viewerOverride || (isDraft ? draft.color : state.turn);
+      const activeViewer = viewerOverride || (isDraft ? draft.color : (gameConfig.mode === 'BOT' ? 'w' : state.turn));
       const kingInCheckPos = (!isDraft && isKingInCheck(state.board, state.turn, activeViewer))
         ? findKingPos(state.board, state.turn)
         : null;
@@ -2517,13 +3629,15 @@
 
           if (vc === 0) {
             const rankLbl = document.createElement('span');
-            rankLbl.className = `absolute top-0.5 left-1 text-[10px] font-mono font-bold pointer-events-none ${isLight ? 'text-slate-600' : 'text-slate-200'}`;
+            rankLbl.className = 'absolute top-0.5 left-1 text-[10px] font-mono font-bold pointer-events-none';
+            rankLbl.style.color = isLight ? 'var(--coord-light)' : 'var(--coord-dark)';
             rankLbl.textContent = 8 - r;
             content.appendChild(rankLbl);
           }
           if (vr === 7) {
             const fileLbl = document.createElement('span');
-            fileLbl.className = `absolute bottom-0.5 right-1 text-[10px] font-mono font-bold pointer-events-none ${isLight ? 'text-slate-600' : 'text-slate-200'}`;
+            fileLbl.className = 'absolute bottom-0.5 right-1 text-[10px] font-mono font-bold pointer-events-none';
+            fileLbl.style.color = isLight ? 'var(--coord-light)' : 'var(--coord-dark)';
             fileLbl.textContent = FILES[c];
             content.appendChild(fileLbl);
           }
@@ -2664,7 +3778,11 @@
       const legendEl = document.getElementById('price-legend-grid');
       legendEl.innerHTML = '';
 
-      for (const id of LEGEND_ORDER) {
+      const visibleLegend = LEGEND_ORDER.filter(
+        id => id === 'k' || userPrefs.enabledShopPieces.includes(id)
+      );
+
+      for (const id of visibleLegend) {
         const def = PIECE_REGISTRY[id];
         const chip = document.createElement('button');
         chip.type = 'button';
@@ -2683,6 +3801,10 @@
     function renderDraftPanel() {
       const draft = getActiveDraft();
       document.getElementById('shared-budget-label').textContent = state.sharedBudget;
+      document.getElementById('shop-pool-pill').textContent =
+        userPrefs.enabledShopPieces.length === DRAFTABLE_IDS.length
+          ? 'All 10 Types'
+          : `${userPrefs.enabledShopPieces.length} Active Types`;
 
       renderPriceLegend(draft.color);
 
@@ -2771,13 +3893,14 @@
       const confirmBtn = document.getElementById('confirm-draft-btn');
       const valMsg = document.getElementById('validation-msg');
 
+      confirmBtn.textContent = gameConfig.mode === 'BOT' ? 'Start Battle ⚔️' : 'Lock In Army ✓';
       confirmBtn.disabled = !kingReady;
       if (!kingReady) {
         valMsg.className = 'text-amber-300 font-medium';
         valMsg.textContent = `⚠️ Place your King on ${draft.color === 'w' ? 'Ranks 1–2' : 'Ranks 7–8'} to continue.`;
       } else if (draft.barracks.length > 0) {
         valMsg.className = 'text-sky-300 font-medium';
-        valMsg.textContent = `ℹ️ ${draft.barracks.length} unplaced piece(s) in Barracks (or Lock In now).`;
+        valMsg.textContent = `ℹ️ ${draft.barracks.length} unplaced piece(s) in Barracks (or proceed now).`;
       } else {
         valMsg.className = 'text-emerald-400 font-medium';
         valMsg.textContent = `✓ Army ready (${placedCount} pieces deployed on 2 rows)!`;
@@ -2807,6 +3930,10 @@
 
       document.getElementById('white-mat-score').textContent = `${wMat} pts`;
       document.getElementById('black-mat-score').textContent = `${bMat} pts`;
+      document.getElementById('black-army-label').innerHTML =
+        gameConfig.mode === 'BOT'
+          ? `<span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 inline-block"></span> Bot (${gameConfig.botDifficulty.toUpperCase()})`
+          : `<span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 inline-block"></span> Black Army`;
 
       const formatSummary = (counts) =>
         Object.entries(counts)
@@ -2816,7 +3943,7 @@
       document.getElementById('white-army-summary').textContent = formatSummary(wCounts);
       document.getElementById('black-army-summary').textContent = formatSummary(bCounts);
 
-      const isBattleActive = state.phase === 'BATTLE';
+      const isBattleActive = state.phase === 'BATTLE' && !isBotThinking;
       document.getElementById('offer-draw-btn').disabled = !isBattleActive;
       document.getElementById('resign-btn').disabled = !isBattleActive;
 
@@ -2826,6 +3953,7 @@
       if (state.moveHistory.length === 0) {
         histEl.innerHTML = `<div class="text-slate-500 italic">Armies deployed! White makes the first move.</div>`;
       } else {
+        const viewer = gameConfig.mode === 'BOT' ? 'w' : state.turn;
         const rows = [];
         for (let i = 0; i < state.moveHistory.length; i += 2) {
           const turnNum = Math.floor(i / 2) + 1;
@@ -2833,10 +3961,10 @@
           const bEntry = state.moveHistory[i + 1];
 
           const wMove = wEntry
-            ? (wEntry.isSecret && state.turn !== 'w' ? wEntry.publicNotation : wEntry.notation)
+            ? (wEntry.isSecret && viewer !== 'w' ? wEntry.publicNotation : wEntry.notation)
             : '';
           const bMove = bEntry
-            ? (bEntry.isSecret && state.turn !== 'b' ? bEntry.publicNotation : bEntry.notation)
+            ? (bEntry.isSecret && viewer !== 'b' ? bEntry.publicNotation : bEntry.notation)
             : '';
 
           rows.push(`
@@ -2852,8 +3980,13 @@
       }
     }
 
-    // Boot Game
-    window.addEventListener('DOMContentLoaded', startNewMatch);
+    // Boot Application on Main Menu
+    window.addEventListener('DOMContentLoaded', () => {
+      loadPreferences();
+      applyTheme(userPrefs.themeId);
+      updateMenuBadges();
+      startNewMatch();
+    });
   </script>
 </body>
 </html>
